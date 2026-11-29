@@ -1,5 +1,9 @@
 # ortsnetz-auslastung.de mit Homeassistant Boardmitteln
 
+## AlphaESS
+
+Wer AlphaESS bereits lokal eingebunden hat, kann auch die bestehende [HACS-Integration](https://github.com/thomaslehmann1234/ha_ortsnetz_auslastung) verwenden. Die [AlphaESS-Anleitung](../alphaess-ortsnetz-auslastung/README.md#1-teilnahme-mit-vorhandenem-home-assistant) enthält die Sensorzuordnung für Hillview Lodge und Hinweise zu Netzzähler-Spannungen, Skalierung und optionalen Messwerten. Nur einen Uploader pro Messpunkt betreiben.
+
 Diese Dateien beinhalten Konfiguration im yaml Format und sind an den relevanten Stellen kommentiert zur besseren Nachvollziehbarkeit.
 
 Die Datein müssen an 2 Stellen in Homeassistant eingearbeitet werden, um den Automatismus zum Senden von Daten an die ortsnetz-auslastung.de API zu aktivieren.

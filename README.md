@@ -24,6 +24,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 - [Symcon](#symcon)
 - [Fronius](#fronius)
 - [GoodWe](#goodwe)
+- [AlphaESS](#alphaess)
 - [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgerate)
 - [USV mit NUT](#usv-mit-nut)
 - [WeeWX](#weewx)
@@ -57,6 +58,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | [Symcon](#symcon) | Vorhandene Spannungsvariablen | Symcon-Modul (PHP) | HTTPS | Symcon-Installationen |
 | [Fronius](#fronius) | Fronius Smart Meter über die Solar API | Python / cron | HTTPS | Fronius-Wechselrichter mit Smart Meter |
 | [GoodWe](#goodwe) | GoodWe Smart Meter über Modbus TCP | Python / cron | HTTPS | GoodWe-Hybridwechselrichter (ET-Plattform) mit Smart Meter |
+| [AlphaESS](#alphaess) | Netzzähler über AlphaESS-Modbus TCP oder vorhandene HA-Sensoren | Python / cron oder Home Assistant / HACS | HTTPS | AlphaESS mit verfügbaren Netzzähler-Spannungen; experimenteller Modbus-Adapter |
 | [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgerate) | REST-API des Messgeräts | Node.js / Docker | HTTPS | Siemens PAC 4200/4220 und ähnliche Energiemessgeräte |
 | [USV mit NUT](#usv-mit-nut) | USV-Eingangsspannung über NUT | Shell / cron | HTTPS | NUT-kompatible einphasige USVs |
 | [WeeWX](#weewx) | Vorhandene Sensoren | Python / systemd | HTTPS | WeeWX mit Zusatzmodul
@@ -254,6 +256,18 @@ Das Python-Script liest die Phasenspannungen, Ströme, die Netzfrequenz und die 
 - Voraussetzungen: GoodWe-Hybridwechselrichter der ET-Plattform (z. B. GW10KN-ET, EH, BT, BH) mit Smart Meter am Netzanschlusspunkt, erreichbares Modbus TCP (Port 502), Linux mit Python ab 3.8, cron und Internetzugang
 
 Registerbelegung, Konfiguration und cron-Eintrag stehen in der [GoodWe-README](goodwe-ortsnetz-auslastung/README.md).
+
+## AlphaESS
+
+Mit vorhandenen AlphaESS-Netzzähler-Sensoren ist die Teilnahme über die bestehende Home-Assistant-Integration möglich. Die [AlphaESS-Anleitung](alphaess-ortsnetz-auslastung/README.md#1-teilnahme-mit-vorhandenem-home-assistant) beschreibt die Zuordnung für Hillview Lodge sowie die Unterscheidung zwischen Netzzähler-, Wechselrichter- und Backup-Werten.
+
+Der zusätzliche, experimentelle Python-Adapter liest die Netzzählerspannungen und optional die Netzzählerfrequenz über Modbus TCP. Netzleistung und Batterie-SOC sind ausdrücklich zuschaltbar. Er greift ausschließlich lesend zu und sendet bei Aufruf per cron alle fünf Minuten. Gemessene Phasen und modellabhängige Spannungsskalierung werden konfiguriert; eine ausgefallene konfigurierte Phase verwirft die Messung. Die Prüfung an einer realen Anlage steht noch aus.
+
+- Ordner: [`alphaess-ortsnetz-auslastung`](alphaess-ortsnetz-auslastung)
+- Script: [`ortsnetz_alphaess.py`](alphaess-ortsnetz-auslastung/ortsnetz_alphaess.py)
+- Voraussetzungen: Python ab 3.8, erreichbare AlphaESS-Modbus-TCP-Schnittstelle oder geeigneter Proxy, Netzzähler am Hausanschluss und Internetzugang
+
+Registerbelegung, Konfiguration, Testlauf und cron-Eintrag stehen in der [AlphaESS-README](alphaess-ortsnetz-auslastung/README.md).
 
 ## Siemens PAC Energiemessgeräte
 
