@@ -5,7 +5,11 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 ## Schnellnavigation
 
 - [Shelly Pro 3EM und Pro EM50](#shelly-pro-3em-und-pro-em50)
+<<<<<<< Updated upstream
 - [Shelly Pro 3EM (Docker)](#shelly-pro-3em-docker)
+=======
+- [Energy2Shelly_ESP (Community)](#energy2shelly_esp-community)
+>>>>>>> Stashed changes
 - [SMA Sunny Home Manager 2.0 und Energy Meter](#sma-sunny-home-manager-20-und-energy-meter)
 - [Tasmota SML-Lesekopf](#tasmota-sml-lesekopf)
 - [Home Assistant](#home-assistant)
@@ -40,7 +44,11 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | Integration | Datenquelle | Laufzeit | Übertragung | Geeignet für |
 | --- | --- | --- | --- | --- |
 | [Shelly Pro 3EM und Pro EM50](#shelly-pro-3em-und-pro-em50) | Direkte Spannungsmessung | Shelly Script | HTTPS | Shelly-Installationen |
+<<<<<<< Updated upstream
 | [Shelly Pro 3EM (Docker)](#shelly-pro-3em-docker) | Lokale RPC-Abfrage (`EM.GetStatus`) | Python / Docker | HTTPS | Shelly Pro 3EM, wenn das Script nicht auf dem Shelly laufen soll |
+=======
+| [Energy2Shelly_ESP (Community)](#energy2shelly_esp-community) | Unterstützte Quellen mit gemessenen Phasenspannungen | ESP8266 / ESP32-Firmware | HTTPS | Dreiphasige Anlagen mit Energy2Shelly_ESP |
+>>>>>>> Stashed changes
 | [SMA Sunny Home Manager 2.0 und Energy Meter](#sma-sunny-home-manager-20-und-energy-meter) | Speedwire-Multicast (EMETER-Protokoll) | Python / systemd / Docker / TrueNAS SCALE | HTTPS | SMA-Anlagen mit Sunny Home Manager 2.0 oder Energy Meter |
 | [Tasmota SML-Lesekopf](#tasmota-sml-lesekopf) | Optische Smart-Meter-Schnittstelle | ESP32 / Tasmota Script | HTTPS / WebQuery | SML-fähige Stromzähler |
 | [Home Assistant](#home-assistant) | Vorhandene Spannungssensoren | Home Assistant / HACS | HTTPS | Home-Assistant-Installationen |
@@ -77,6 +85,7 @@ Skripte für Shelly Pro 3EM, Pro 3EM-400 und Pro EM50. Sie senden sofort nach de
 
 Vor dem Aktivieren Breitengrad und Längengrad konfigurieren.
 
+<<<<<<< Updated upstream
 ## Shelly Pro 3EM (Docker)
 
 Der Docker-Container fragt einen Shelly Pro 3EM oder Pro 3EM-400 lokal über die RPC-Schnittstelle ab und sendet sofort nach dem Start und danach alle fünf Minuten. Zusätzlich überträgt er Minimum, Maximum und Mittelwert der Spannungen aus Abfragen im 15-Sekunden-Takt. Ist der Shelly oder die API nicht erreichbar, wird die Messung verworfen.
@@ -86,6 +95,17 @@ Der Docker-Container fragt einen Shelly Pro 3EM oder Pro 3EM-400 lokal über die
 - Voraussetzungen: Docker (oder Python ab 3.8), Shelly Pro 3EM ohne aktivierte Authentifizierung im selben Netz und Internetzugang
 
 Installation und Umgebungsvariablen stehen in der [Shelly-Docker-README](shelly-docker-ortsnetz-auslastung/README.md).
+=======
+## Energy2Shelly_ESP (Community)
+
+[Energy2Shelly_ESP](https://github.com/TheRealMoeder/Energy2Shelly_ESP) ist eine externe Firmware für ESP8266 und ESP32, die einen Shelly Pro 3EM mit Daten verschiedener Zählerquellen emuliert. Sie kann gemessene Phasenspannungen und die Netzfrequenz direkt an die Ortsnetz-Auslastung-API senden. Ein physischer Shelly oder ein separates Erfassungsscript ist dafür nicht erforderlich.
+
+- Einrichtung: Unter **Ortsnetzauslastung** Breiten- und Längengrad eintragen und **Publish period** auf **300 Sekunden** setzen; `0` deaktiviert die Übertragung.
+- Voraussetzungen: ein unterstütztes ESP-Gerät, Internetzugang und eine Quelle mit tatsächlich gemessenen Netzspannungen. Ersatzwerte des Emulators sind keine Messwerte.
+- Aktuelle Einschränkungen: Die Übertragung erfordert den dreiphasigen Modus. Auf ESP32 wird eine fehlende gültige Frequenz derzeit als `0 Hz` übertragen; dadurch wird die gesamte Messung mit HTTP 422 abgelehnt. Bis zur Korrektur im externen Projekt eine Quelle mit gültiger gemessener Frequenz verwenden.
+- Nur eine Datenerfassung pro Messpunkt aktivieren. 
+- Installation und unterstützte Quellen stehen in der [README des Projekts](https://github.com/TheRealMoeder/Energy2Shelly_ESP#readme).
+>>>>>>> Stashed changes
 
 ## SMA Sunny Home Manager 2.0 und Energy Meter
 
