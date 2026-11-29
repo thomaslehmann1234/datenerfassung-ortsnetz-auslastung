@@ -64,6 +64,7 @@ from urllib.parse import urlencode, quote
 import json
 import sys
 import time
+import random
 
 import weedb
 import weewx
@@ -75,7 +76,7 @@ import weewx.xtypes
 from weeutil.weeutil import TimeSpan
 from weewx.restx import FailedPost
 
-VERSION = "0.2"
+VERSION = "0.3"
 
 import weeutil.logger
 import logging
@@ -229,6 +230,9 @@ class RESTThread(weewx.restx.RESTThread):
         # measuring device and software version
         self.smartmeter_model = smartmeter_model
         self.integration_version = integration_version
+        # load balancing
+        # (`delay_post` is converted to float in the base constructor.)
+        self.initial_delay_post = self.delay_post if self.delay_post is not None else 0.0
         loginf("Data will come from %s, %s, %s, and %s" % (l1_v,l2_v,l3_v,grid_frequency_hz))
 
     def format_url(self, record):
@@ -238,6 +242,8 @@ class RESTThread(weewx.restx.RESTThread):
         """
         if self.log_url:
             loginf('URL: %s' % self.server_url)
+        # random delay up to 60 seconds
+        self.delay_post = self.initial_delay_post + random.random()*60
         return self.server_url
     
     def get_post_body(self, record):
