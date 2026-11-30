@@ -86,13 +86,14 @@ The configuration section in `weewx.conf` looks like this:
         l1_v = pmGridVoltageL1
         l2_v = pmGridVoltageL2
         l3_v = pmGridVoltageL3
-        grid_frequency_hz = heataccuMainsFrequency
+        grid_frequency_hz = gridFrequency
         plant_capacity_kwp = installedPVPeakPower
         # name of the observation type to get a forecast form
         # (optional, default no value)
         #pv_forecast_kwh = replace_me
         # additional optional data
         battery_soc_percent = emsBatteryCharge
+        emergency_power_active = epIslandDur
         grid_power_w = emsGridPower
         power_factor = none
         apparent_power_va = none
@@ -133,6 +134,12 @@ The configuration section in `weewx.conf` looks like this:
   provide the frequency.
 * `pv_forecast_kwh`: Name of the observation type that provides a 
   forecast of the daily earnings. Optional. Default is not provided.
+* `emergency_power_active`: Name of the observation type that provides
+  the information whether island mode (emergency power mode) is effective or not. 
+  If the reading is a number, 0.0 means `false`, other than 0.0 means `true`.
+  If `emergency_power_active` is set to `none` or missing, the field
+  is not sent. In case of an E3/DC inverter, `epIslandDur` is the
+  observation type to use.
 
 ## Privacy
 
@@ -161,4 +168,4 @@ Project websites of the Ortsnetz-Auslastung project:
 
 WeeWX:
 * [weather software WeeWX](https://weewx.com)
-* [fetch data from E3/DC converter](https://github.com/roe-dl/weewx-photovoltaics)
+* [fetch data from E3/DC or Hoymiles converters](https://github.com/roe-dl/weewx-photovoltaics)

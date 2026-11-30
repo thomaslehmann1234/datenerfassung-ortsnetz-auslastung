@@ -24,13 +24,14 @@ CONFIG = """[StdRESTful]
         l1_v = pmGridVoltageL1
         l2_v = pmGridVoltageL2
         l3_v = pmGridVoltageL3
-        grid_frequency_hz = heataccuMainsFrequency
+        grid_frequency_hz = gridFrequency
         plant_capacity_kwp = installedPVPeakPower
         # name of the observation type to get a forecast from
         # (optional, default no value)
         #pv_forecast_kwh = replace_me
         # additional optional data
         battery_soc_percent = emsBatteryCharge
+        #emergency_power_active = epIslandDur
         grid_power_w = emsGridPower
         power_factor = none
         apparent_power_va = none

@@ -7,3 +7,4 @@
 * check fields `accepted` and `created` in the response
 0.3
 * load balancing
+* field `emergency_power_active`

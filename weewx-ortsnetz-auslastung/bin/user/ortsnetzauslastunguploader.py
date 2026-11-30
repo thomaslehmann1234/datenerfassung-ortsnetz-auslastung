@@ -129,6 +129,7 @@ class RESTful(weewx.restx.StdRESTful):
             site_dict.setdefault('l2_a',None)
             site_dict.setdefault('l3_a',None)
             site_dict.setdefault('battery_capacity','installedBatteryCapacity')
+            site_dict.setdefault('emergency_power_active',None)
         except (ValueError,TypeError,IndexError) as e:
             logerr("longitude latitude %s" % e)
 
@@ -172,7 +173,8 @@ class RESTThread(weewx.restx.RESTThread):
                  retry_ssl=3600,
                  softwaretype="weewx-%s" % weewx.__version__,
                  delay_post=None,
-                 log_url=False):
+                 log_url=False,
+                 emergency_power_active=None):
         """ initialize thread
         """
         # Keep a five-minute minimum even when a shorter interval is configured.
@@ -207,6 +209,7 @@ class RESTThread(weewx.restx.RESTThread):
         self.l2_name = l2_v
         self.l3_name = l3_v
         self.freq_name = grid_frequency_hz
+        self.emergency_power_active_name = emergency_power_active
         try:
             # if the value is provided in the configuration
             self.plant_capacity = to_float(plant_capacity_kwp)
@@ -312,6 +315,11 @@ class RESTThread(weewx.restx.RESTThread):
                 kwh = weewx.units.convert(weewx.units.as_value_tuple(record,self.forecast_name),'kilowatt_hour')[0]
                 if kwh is not None:
                     body['pv_forecast_kwh'] = round(kwh,1)
+            # emergency_power_active
+            # Note: It is important to provide a boolean value here, while
+            #       the reading in `record` may be boolean or float.
+            if self.emergency_power_active_name and self.emergency_power_active_name.lower()!='none' and self.emergency_power_active_name in record:
+                body['emergency_power_active'] = True if record[self.emergency_power_active_name] else False
             # measuring device
             if self.smartmeter_model:
                 body['smartmeter_model'] = self.smartmeter_model
