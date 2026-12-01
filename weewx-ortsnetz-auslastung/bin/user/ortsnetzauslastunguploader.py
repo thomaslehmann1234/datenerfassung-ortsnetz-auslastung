@@ -319,7 +319,9 @@ class RESTThread(weewx.restx.RESTThread):
             # Note: It is important to provide a boolean value here, while
             #       the reading in `record` may be boolean or float.
             if self.emergency_power_active_name and self.emergency_power_active_name.lower()!='none' and self.emergency_power_active_name in record:
-                body['emergency_power_active'] = True if record[self.emergency_power_active_name] else False
+                island = record[self.emergency_power_active_name]
+                if island is not None and island==island:
+                    body['emergency_power_active'] = True if island else False
             # measuring device
             if self.smartmeter_model:
                 body['smartmeter_model'] = self.smartmeter_model
