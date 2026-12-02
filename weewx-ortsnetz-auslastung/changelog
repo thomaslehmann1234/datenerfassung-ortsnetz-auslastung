@@ -5,3 +5,6 @@
 * plant nominal power and battery capacity can be specified in weewx.conf
 * fix `skip_upload`
 * check fields `accepted` and `created` in the response
+0.3
+* load balancing
+* field `emergency_power_active`
