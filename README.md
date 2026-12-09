@@ -32,6 +32,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 - [smartWB Wallbox](#smartwb-wallbox)
 - [E3DC](#e3dc)
 - [Loxone Miniserver](#loxone-miniserver)
+- [OpenEMS](#openems)
 - [Gemeinsame Eigenschaften](#gemeinsame-eigenschaften)
 - [API](#api)
 - [Koordinaten](#koordinaten)
@@ -67,6 +68,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | [smartWB Wallbox](#smartwb-wallbox) | HTTP-API der Wallbox (Spannungen L1–L3) | Python / cron / systemd-Timer | HTTPS | smartWB / EVSE-WiFi 2.0 mit Stromzähler |
 | [E3DC](#e3dc) | RSCP | Python / cron / systemd-Timer | HTTPS | E3/DC Hauskraftwerk: Spannung, Frequenz, Netzleistung, SOC |
 | [Loxone Miniserver](#loxone-miniserver) | Vorhandene Bausteine über den Webservice (`/jdev/sps/io`) | Python / systemd / cron | HTTPS | Loxone-Installationen mit Spannungswerten, z. B. aus Modbus-Zählern oder Wechselrichtern |
+| [OpenEMS](#openems) | Netzzähler der Anlage (Spannungen, Frequenz, Netzleistung, Phasenströme) | OpenEMS Edge (Java / OSGi) | HTTPS | OpenEMS-Installationen mit Netzzähler |
 
 ## Shelly Pro 3EM und Pro EM50
 
@@ -341,6 +343,18 @@ Das Python-Script liest Spannungen (optional Frequenz, Phasenströme, Leistungsf
 - Voraussetzungen: Loxone Miniserver im Heimnetz, ein Loxone-Benutzer mit Leserechten auf die gelesenen Bausteine, Linux mit Python ab 3.8, systemd oder cron und Internetzugang
 
 Installation, Konfiguration und systemd-Dienst stehen in der [Loxone-README](loxone-ortsnetz-auslastung/README.md).
+
+## OpenEMS
+
+[OpenEMS](https://openems.io/) ist ein quelloffenes Energiemanagementsystem. Die Datenerfassung ist dort als eigener Controller „Ortsnetz-Auslastung“ enthalten und wird im OpenEMS-Repository gepflegt. Der Controller sendet sofort nach dem Start und danach alle fünf Minuten. Er überträgt Phasenspannungen, Netzfrequenz, Netzleistung und Phasenströme des Netzzählers, dazu Minimum, Maximum und Mittelwert von Spannungen und Frequenz über das Sendeintervall sowie Ladezustand und Kapazität des Speichers.
+
+- Repository: [OpenEMS/openems](https://github.com/OpenEMS/openems), Modul [`io.openems.edge.controller.ortsnetzauslastung`](https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.ortsnetzauslastung)
+- Voraussetzungen: OpenEMS Edge mit einem Netzzähler, der Phasenspannungen liefert, eingetragene Koordinaten in der Komponente „Meta“ und Internetzugang. Der Controller ist seit Dezember 2026 im Entwicklungszweig enthalten ([OpenEMS/openems#4100](https://github.com/OpenEMS/openems/pull/4100)) und damit in den darauf folgenden Releases verfügbar.
+- Einrichtung: Komponente „Controller Ortsnetz-Auslastung“ anlegen. Die ID des Netzzählers ist optional; ohne Angabe wird der erste aktive Zähler vom Typ `GRID` verwendet. Der Standort stammt aus der Komponente „Meta“.
+- Gesendet wird nur, wenn Koordinaten eingetragen sind, mindestens eine Phase eine gültige Spannung liefert und in „Meta“ die Nutzung durch Dritte akzeptiert ist. Phasen ohne gültigen Messwert werden mit `-1` übertragen.
+- Die Antwort der API (Ampel je Phase und gesamt, Speicherladeempfehlung, Redispatch) steht als Kanäle zur Verfügung; sie wird nicht zur Steuerung verwendet.
+
+Details stehen in der [README des Moduls](https://github.com/OpenEMS/openems/blob/develop/io.openems.edge.controller.ortsnetzauslastung/readme.adoc). Nur eine Datenerfassung pro Messpunkt aktivieren.
 
 ## Gemeinsame Eigenschaften
 
