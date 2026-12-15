@@ -77,7 +77,7 @@ const log_c = 0; // 0 = Produktivbetrieb, 1 = Debug-Ausgaben in Konsole
 const CONFIG = {
   apiUrl: "[https://www.ortsnetz-auslastung.de/v1/measurements](https://www.ortsnetz-auslastung.de/v1/measurements)",
   latitude: XX.XXXXXX,
-  longitude: Y.YYYYYY,
+  longitude: YY.YYYYYY,
   capacity: null,          // Installierte PV-Leistung in kWp (z. B. 1.83) oder null
   battery: null,           // Nutzbare Speicherkapazitaet in kWh (z. B. 2.24) oder null
   smartmeterModel: "Shelly 1PM Mini Gen3",
