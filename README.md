@@ -10,6 +10,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 - [SMA Sunny Home Manager 2.0 und Energy Meter](#sma-sunny-home-manager-20-und-energy-meter)
 - [Tasmota SML-Lesekopf](#tasmota-sml-lesekopf)
 - [Home Assistant](#home-assistant)
+- [ioBroker-Adapter (Community)](#iobroker-adapter-community)
 - [ioBroker](#iobroker)
 - [EcoFlow Smart Meter (ioBroker)](#ecoflow-smart-meter-iobroker)
 - [FHEM](#fhem)
@@ -47,6 +48,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | [SMA Sunny Home Manager 2.0 und Energy Meter](#sma-sunny-home-manager-20-und-energy-meter) | Speedwire-Multicast (EMETER-Protokoll) | Python / systemd / Docker / TrueNAS SCALE | HTTPS | SMA-Anlagen mit Sunny Home Manager 2.0 oder Energy Meter |
 | [Tasmota SML-Lesekopf](#tasmota-sml-lesekopf) | Optische Smart-Meter-Schnittstelle | ESP32 / Tasmota Script | HTTPS / WebQuery | SML-fähige Stromzähler |
 | [Home Assistant](#home-assistant) | Vorhandene Spannungssensoren | Home Assistant / HACS | HTTPS | Home-Assistant-Installationen |
+| [ioBroker-Adapter (Community)](#iobroker-adapter-community) | Vorhandene Datenpunkte (Spannung, optional Frequenz, Ströme, Netzleistung, Akku, PV-Prognose) | ioBroker-Adapter (npm / Latest-Repository) | HTTPS | ioBroker-Installationen ohne eigenes Script |
 | [ioBroker](#iobroker) | Vorhandene Spannungsdatenpunkte | ioBroker JavaScript | HTTPS | ioBroker-Installationen |
 | [EcoFlow Smart Meter (ioBroker)](#ecoflow-smart-meter-iobroker) | EcoFlow Smart Meter über die EcoFlow-Cloud | ioBroker JavaScript | HTTPS | EcoFlow Smart Meter mit ioBroker.ecoflow-mqtt |
 | [FHEM](#fhem) | Vorhandene Spannungs-Readings | FHEM `at` (Perl) | HTTPS | FHEM-Installationen |
@@ -127,6 +129,18 @@ Die HACS-Integration überträgt drei ausgewählte Spannungssensoren sowie optio
 
 - Repository: [ha_ortsnetz_auslastung](https://github.com/thomaslehmann1234/ha_ortsnetz_auslastung)
 - Voraussetzungen: Home Assistant und HACS
+
+## ioBroker-Adapter (Community)
+
+Der Adapter `iobroker.ortsnetz-auslastung` wird wie jeder andere ioBroker-Adapter installiert und über eine eigene Konfigurationsseite eingerichtet. Ein Script ist nicht nötig. Er sucht passende Zähler-Datenpunkte selbst (z. B. Tibber Pulse, smartmeter, Shelly), sendet alle fünf Minuten die Spannungen L1–L3 mit Minimum, Maximum und Mittelwert sowie optional Frequenz, Ströme, Netzleistung, Akkustand und PV-Prognose. Die Antworten der API (Ampel je Phase, Speicherempfehlung, Redispatch im Umkreis) legt er als Datenpunkte für Scripts und Visualisierungen ab.
+
+- Repository: [Schimi1983/ioBroker.ortsnetz-auslastung](https://github.com/Schimi1983/ioBroker.ortsnetz-auslastung)
+- Installation: ioBroker-Admin → Adapter → „Ortsnetz-Auslastung“ (Latest-Repository) oder `iob url iobroker.ortsnetz-auslastung`
+- Voraussetzungen: ioBroker mit js-controller ab 6.0.11, Admin ab 7.6.20 und Node.js ab 22, ein Zähler-Adapter mit Spannungsdatenpunkten
+- Anleitung: [Deutsche README](https://github.com/Schimi1983/ioBroker.ortsnetz-auslastung/blob/main/doc/de/README.md), Fragen und Tests im [ioBroker-Forum](https://forum.iobroker.net/topic/86068)
+- Nur eine Datenerfassung pro Messpunkt aktivieren; wer den Adapter nutzt, deaktiviert das Script aus [ioBroker](#iobroker).
+
+Community-Projekt, keine offizielle Integration. Fehler und Wünsche bitte als [Issue im Adapter-Repository](https://github.com/Schimi1983/ioBroker.ortsnetz-auslastung/issues) melden.
 
 ## ioBroker
 
