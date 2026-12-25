@@ -117,6 +117,69 @@ class LesenTests(MitServer):
             self.assertEqual(MODULE.wert_aus_text(text), erwartet, text)
 
 
+class Verbindungsserver(Miniserver):
+    """Wie der Miniserver: hält die Verbindung auf Wunsch und schließt sie sonst selbst, kurz nach der Antwort."""
+    protocol_version = "HTTP/1.1"
+    verbindungen = []       # je Verbindung: Zahl der Abrufe und ob der Client zuerst geschlossen hat
+    abbruch_nach = None     # so viele Abrufe beantwortet die erste Verbindung, dann ist sie zu
+
+    def handle(self):
+        stand = {"abrufe": 0, "client_zuerst": False}
+        self.verbindungen.append(stand)
+        self.stand = stand
+        super().handle()
+        if stand["abrufe"] and not stand.get("abbruch"):
+            self.connection.settimeout(0.3)
+            try:
+                stand["client_zuerst"] = self.connection.recv(1) == b""
+            except TimeoutError:
+                pass
+            except OSError:
+                stand["client_zuerst"] = True
+
+    def do_GET(self):
+        self.stand["abrufe"] += 1
+        super().do_GET()
+        if len(self.verbindungen) == 1 and self.stand["abrufe"] == self.abbruch_nach:
+            self.stand["abbruch"] = self.close_connection = True
+
+
+class VerbindungTests(MitServer):
+    """Ein Miniserver Gen 1 verliert Paketpuffer, wenn der Client die Verbindung zuerst schließt."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Verbindungsserver)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.host = f"127.0.0.1:{cls.server.server_address[1]}"
+
+    def setUp(self):
+        super().setUp()
+        Verbindungsserver.verbindungen, Verbindungsserver.abbruch_nach = [], None
+
+    def probe(self):
+        with patch.object(MODULE, "NAME_FREQUENZ", "Grid frequency"), patch.object(MODULE, "NAME_STROM_L1", "L1 current"):
+            return MODULE.probe_nehmen()
+
+    def test_eine_probe_eine_verbindung_und_der_miniserver_schliesst(self):
+        for _ in range(2):
+            probe = self.probe()
+            self.assertEqual((probe["l1_v"], probe["l3_v"], probe["l1_a"]), (237.68, 236.92, 2.04))
+        self.assertEqual([v["abrufe"] for v in Verbindungsserver.verbindungen], [5, 5])
+        self.assertEqual([v["client_zuerst"] for v in Verbindungsserver.verbindungen], [False, False])
+
+    def test_eine_geschlossene_verbindung_wird_neu_aufgebaut(self):
+        Verbindungsserver.abbruch_nach = 2
+        probe = self.probe()
+        self.assertEqual((probe["l1_v"], probe["l2_v"], probe["l3_v"]), (237.68, 237.07, 236.92))
+        self.assertEqual([v["abrufe"] for v in Verbindungsserver.verbindungen], [2, 3])
+
+    def test_nur_der_letzte_wert_beendet_die_verbindung(self):
+        with patch.object(MODULE, "NAME_L2", ""), patch.object(MODULE, "NAME_L3", ""):
+            self.assertEqual(MODULE.probe_nehmen()["l1_v"], 237.68)
+        self.assertEqual([(v["abrufe"], v["client_zuerst"]) for v in Verbindungsserver.verbindungen], [(1, False)])
+
+
 class PayloadTests(MitServer):
     def test_dreiphasig_ohne_optionale_werte(self):
         payload = MODULE.payload_erstellen([MODULE.probe_nehmen()])

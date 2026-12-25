@@ -87,6 +87,9 @@ SMARTMETER_MODEL = "Loxone Miniserver"
 SPANNUNG_MIN = 150
 SPANNUNG_MAX = 300
 
+# die Verbindung zum Miniserver, solange eine Probe noch weitere Werte liest
+_verbindung = None
+
 ZAHL = re.compile(r"^\s*([-+]?\d+(?:[.,]\d+)?)")
 
 
@@ -118,20 +121,57 @@ def wert_aus_text(text):
 	return float(treffer.group(1).replace(",", "."))
 
 
-def loxone_lesen(name):
-	"""Liest den Wert des Bausteins name vom Miniserver, als Zahl."""
-	url = f"http://{LOXONE_HOST}/jdev/sps/io/{urllib.parse.quote(name, safe='')}"
-	anfrage = urllib.request.Request(url)
+def abruf(pfad, letzter):
+	"""GET pfad vom Miniserver -> (Statuscode, Body). Alle Abrufe einer Probe laufen über eine Verbindung, und beim
+	letzten schließt der Miniserver sie, nicht wir: Schließt der Client zuerst, kann ein Miniserver Gen 1 dabei
+	Paketpuffer verlieren, die er erst bei einem Neustart wieder frei gibt."""
+	global _verbindung
+	kopf = {"Connection": "close" if letzter else "keep-alive"}
 	if LOXONE_USER:
 		zugang = base64.b64encode(f"{LOXONE_USER}:{LOXONE_PASSWORD}".encode("utf-8")).decode("ascii")
-		anfrage.add_header("Authorization", f"Basic {zugang}")
+		kopf["Authorization"] = f"Basic {zugang}"
+	while True:
+		neu = _verbindung is None
+		verbindung = _verbindung or http.client.HTTPConnection(LOXONE_HOST, timeout=10)
+		_verbindung = None
+		try:
+			verbindung.request("GET", pfad, headers=kopf)
+			offen = verbindung.sock.dup()	# hält die Verbindung, http.client gibt sie mit der Antwort auf
+			try:
+				antwort = verbindung.getresponse()
+				body = antwort.read()
+				if antwort.will_close:
+					ende_abwarten(offen)
+				else:
+					_verbindung = verbindung
+			finally:
+				offen.close()
+			return antwort.status, body
+		except (OSError, http.client.HTTPException):
+			verbindung.close()
+			if neu:
+				raise
+			# eine behaltene Verbindung kann der Miniserver inzwischen geschlossen haben: einmal neu aufbauen
+
+
+def ende_abwarten(sock):
+	"""Wartet, bis der Miniserver die Verbindung geschlossen hat (etwa 0,2 s nach der Antwort), höchstens 3 s."""
 	try:
-		with urllib.request.urlopen(anfrage, timeout=10) as antwort:
-			daten = json.load(antwort)
-	except urllib.error.HTTPError as fehler:
-		fehler.close()
-		raise MesswertFehler(f"'{name}': HTTP {fehler.code} vom Miniserver.")
-	except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as fehler:
+		sock.settimeout(3)
+		while sock.recv(1024):
+			pass
+	except OSError:
+		pass	# die Antwort ist schon da, nur das Ende blieb aus
+
+
+def loxone_lesen(name, letzter=True):
+	"""Liest den Wert des Bausteins name vom Miniserver, als Zahl. letzter: danach folgt in dieser Probe keiner mehr."""
+	try:
+		status_code, body = abruf(f"/jdev/sps/io/{urllib.parse.quote(name, safe='')}", letzter)
+		if status_code != 200:
+			raise MesswertFehler(f"'{name}': HTTP {status_code} vom Miniserver.")
+		daten = json.loads(body)
+	except (OSError, http.client.HTTPException, ValueError) as fehler:
 		raise MesswertFehler(f"'{name}': Abruf fehlgeschlagen: {fehler}")
 	try:
 		code = str(daten["LL"]["Code"])
@@ -150,8 +190,8 @@ def loxone_lesen(name):
 	return wert
 
 
-def spannung_lesen(name):
-	wert = round(loxone_lesen(name), 2)
+def spannung_lesen(name, letzter=True):
+	wert = round(loxone_lesen(name, letzter), 2)
 	if not SPANNUNG_MIN <= wert <= SPANNUNG_MAX:
 		raise MesswertFehler(f"'{name}': {wert} V liegt nicht zwischen {SPANNUNG_MIN} und {SPANNUNG_MAX} V.")
 	return wert
@@ -178,11 +218,19 @@ def probe_nehmen():
 	"""Liest alle gesetzten Bausteine einmal. Die Spannungen müssen gelesen werden können,
 	ein fehlender optionaler Wert fehlt nur in dieser Probe."""
 	probe = {"zeit": datetime.now(timezone.utc)}
-	for feld, name in (("l1_v", NAME_L1), ("l2_v", NAME_L2), ("l3_v", NAME_L3)):
-		probe[feld] = spannung_lesen(name) if name else -1
-	for feld, name, umrechnen, pruefen in optionale_werte():
+	spannungen = (("l1_v", NAME_L1), ("l2_v", NAME_L2), ("l3_v", NAME_L3))
+	optionale = optionale_werte()
+	folgende = len([name for _feld, name in spannungen if name]) + len(optionale)
+	for feld, name in spannungen:
+		if not name:
+			probe[feld] = -1
+			continue
+		folgende -= 1
+		probe[feld] = spannung_lesen(name, letzter=not folgende)
+	for feld, name, umrechnen, pruefen in optionale:
+		folgende -= 1
 		try:
-			wert = umrechnen(loxone_lesen(name))
+			wert = umrechnen(loxone_lesen(name, letzter=not folgende))
 		except MesswertFehler as fehler:
 			log(f"WARNUNG: {fehler}")
 			continue
