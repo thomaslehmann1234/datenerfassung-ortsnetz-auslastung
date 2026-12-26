@@ -13,8 +13,8 @@
 * **API-Konformität:** Entwickelt für den einphasigen **Shelly 1PM Mini Gen3** gemäß API-Spezifikation `/v1/measurements` (Stand: 29. November 2026, erwartet HTTP `202` als Bestätigung).
 * **15-Sekunden-Abtastung (Min / Max / Avg):** Das Skript liest alle **15 Sekunden** (`PeakIntervalMs: 15000`) die Spannung (`switch:0`) und – sofern verfügbar – die Netzfrequenz aus, berechnet im RAM Minimum, Maximum sowie Durchschnitt und überträgt die aggregierten Werte alle **5 Minuten** (`SendIntervalMs: 300000`) per HTTPS-POST.
 * **Phasen-Mapping:** Da der Shelly 1PM Mini Gen3 einphasig misst, werden die beiden ungenutzten Phasen mit `-1` übermittelt. In diesem Skript wird die gemessene Spannung auf **Phase L3** (`l3_v`, `l3_v_min`, `l3_v_max`, `l3_v_avg`) gemappt (`l1_v: -1`, `l2_v: -1`). Falls bekannt ist, an welcher physischen Außenleiter-Phase (`L1`, `L2` oder `L3`) der Shelly angeschlossen ist, kann die Zuordnung im `payload`-Objekt entsprechend angepasst werden.
-* **Traffic-optimierte Stammdaten:** Statische Angaben wie Gerätemodell (`smartmeter_model`), PV-Leistung (`plant_capacity_kwp`) und Speicherkapazität (`battery_capacity`) werden nur einmalig beim ersten Upload nach dem Skriptstart gesendet.
-* **Plausibilitätsprüfung:** Spannungen außerhalb von `150–300 V` sowie Frequenzen außerhalb von `45–55 Hz` werden verworfen.
+* **Traffic-optimierte Stammdaten:** Statische Angaben wie Gerätemodell (`smartmeter_model`), PV-Leistung (`plant_capacity_kwp`) und Speicherkapazität (`battery_capacity`) werden mitgesendet, bis die API einen Upload mit HTTP `202` bestätigt.
+* **Plausibilitätsprüfung:** Spannungen außerhalb von `150–300 V` sowie Frequenzen außerhalb von `45–55 Hz` werden verworfen. Ist die letzte Abtastung ungültig, werden der letzte gültige Spannungswert und sein Messzeitpunkt gesendet.
 
 ---
 
@@ -69,13 +69,13 @@
 ```javascript
 // Shelly 1PM Mini Gen3 Script fuer Ortsnetz-Auslastung (Phase L3)
 // Konform zur API-Spezifikation /v1/measurements von Nov 29, 2026
-// [https://www.ortsnetz-auslastung.de/](https://www.ortsnetz-auslastung.de/)
+// https://www.ortsnetz-auslastung.de/
 // VERSION = "0.1.1"
 
 const log_c = 0; // 0 = Produktivbetrieb, 1 = Debug-Ausgaben in Konsole
 
 const CONFIG = {
-  apiUrl: "[https://www.ortsnetz-auslastung.de/v1/measurements](https://www.ortsnetz-auslastung.de/v1/measurements)",
+  apiUrl: "https://www.ortsnetz-auslastung.de/v1/measurements",
   latitude: XX.XXXXXX,
   longitude: YY.YYYYYY,
   capacity: null,          // Installierte PV-Leistung in kWp (z. B. 1.83) oder null
@@ -89,7 +89,7 @@ const CONFIG = {
 let sampleCounter = 0;
 let firstSendDone = false;
 
-let vStats = { min: null, max: null, sum: 0, count: 0 };
+let vStats = { min: null, max: null, sum: 0, count: 0, lastSample: null };
 let fStats = { min: null, max: null, sum: 0, count: 0 };
 
 function finiteNumber(value) {
@@ -109,7 +109,7 @@ function rounded(value) {
 }
 
 function resetStats() {
-  vStats = { min: null, max: null, sum: 0, count: 0 };
+  vStats = { min: null, max: null, sum: 0, count: 0, lastSample: null };
   fStats = { min: null, max: null, sum: 0, count: 0 };
 }
 
@@ -122,6 +122,7 @@ function reportResult(result, errorCode, errorMessage) {
     print("Ortsnetz API returned HTTP " + (result ? result.code : "unknown") + " - " + (result ? result.body : ""));
     return;
   }
+  firstSendDone = true;
   if (log_c === 1) {
     print("Ortsnetz HTTP 202: " + result.body);
   }
@@ -133,6 +134,7 @@ function sampleAndSend(forceSend) {
 
   let v = (sw && typeof sw.voltage !== "undefined") ? sw.voltage : null;
   let f = (sw && typeof sw.freq !== "undefined") ? sw.freq : (sys && typeof sys.grid_freq !== "undefined" ? sys.grid_freq : null);
+  let frequency = validFrequency(f) ? rounded(f) : null;
 
   // 1. Spannung (L3) im RAM sammeln
   if (validVoltage(v)) {
@@ -141,14 +143,14 @@ function sampleAndSend(forceSend) {
     if (vStats.count === 0 || v > vStats.max) vStats.max = v;
     vStats.sum += v;
     vStats.count += 1;
+    vStats.lastSample = { voltage: v, frequency: frequency, observedAt: new Date().toISOString() };
   }
 
   // 2. Netzfrequenz im RAM sammeln
-  if (validFrequency(f)) {
-    f = rounded(f);
-    if (fStats.count === 0 || f < fStats.min) fStats.min = f;
-    if (fStats.count === 0 || f > fStats.max) fStats.max = f;
-    fStats.sum += f;
+  if (frequency !== null) {
+    if (fStats.count === 0 || frequency < fStats.min) fStats.min = frequency;
+    if (fStats.count === 0 || frequency > fStats.max) fStats.max = frequency;
+    fStats.sum += frequency;
     fStats.count += 1;
   }
 
@@ -172,15 +174,15 @@ function sampleAndSend(forceSend) {
   }
 
   let vAvg = Math.max(curVStats.min, Math.min(curVStats.max, rounded(curVStats.sum / curVStats.count)));
-  let currentV = validVoltage(v) ? v : vAvg;
+  let lastSample = curVStats.lastSample;
 
   let payload = {
-    observed_at: new Date().toISOString(),
+    observed_at: lastSample.observedAt,
     latitude: CONFIG.latitude,
     longitude: CONFIG.longitude,
     l1_v: -1,
     l2_v: -1,
-    l3_v: currentV,
+    l3_v: lastSample.voltage,
     l3_v_min: curVStats.min,
     l3_v_max: curVStats.max,
     l3_v_avg: vAvg,
@@ -190,13 +192,13 @@ function sampleAndSend(forceSend) {
   // Optionale Frequenz-Kennzahlen anhaengen, falls gueltig gemessen
   if (curFStats.count > 0) {
     let fAvg = Math.max(curFStats.min, Math.min(curFStats.max, rounded(curFStats.sum / curFStats.count)));
-    payload.grid_frequency_hz = validFrequency(f) ? f : fAvg;
+    payload.grid_frequency_hz = lastSample.frequency === null ? fAvg : lastSample.frequency;
     payload.grid_frequency_hz_min = curFStats.min;
     payload.grid_frequency_hz_max = curFStats.max;
     payload.grid_frequency_hz_avg = fAvg;
   }
 
-  // Statische Standortdaten nur beim ersten Upload nach Skriptstart senden (spart Traffic)
+  // Statische Standortdaten mitsenden, bis die API einen Upload mit HTTP 202 bestätigt.
   if (!firstSendDone) {
     payload.smartmeter_model = CONFIG.smartmeterModel;
     if (finiteNumber(CONFIG.capacity) && CONFIG.capacity > 0 && CONFIG.capacity <= 1000) {
@@ -205,7 +207,6 @@ function sampleAndSend(forceSend) {
     if (finiteNumber(CONFIG.battery) && CONFIG.battery >= 0 && CONFIG.battery <= 150) {
       payload.battery_capacity = CONFIG.battery;
     }
-    firstSendDone = true;
   }
 
   let body = JSON.stringify(payload);
@@ -231,3 +232,12 @@ function sampleAndSend(forceSend) {
 // Sofortiger Initial-Upload beim Start (setzt Standortdaten), danach 15s-Sampling / 300s-Upload
 sampleAndSend(true);
 Timer.set(CONFIG.PeakIntervalMs, true, function() { sampleAndSend(false); });
+```
+
+## Tests
+
+```sh
+node --test test-1pm-mini-gen3.cjs
+```
+
+Die Tests ersetzen den Shelly und den Upload durch lokale Testobjekte.
