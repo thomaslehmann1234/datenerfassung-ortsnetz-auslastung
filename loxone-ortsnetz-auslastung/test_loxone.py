@@ -3,11 +3,12 @@ import http.server
 import importlib.util
 import json
 import pathlib
+import socket
 import threading
 import unittest
 import urllib.parse
 from datetime import datetime, timezone
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 
 SCRIPT = pathlib.Path(__file__).with_name("ortsnetz_loxone.py")
@@ -132,13 +133,14 @@ class Verbindungsserver(Miniserver):
             self.connection.settimeout(0.3)
             try:
                 stand["client_zuerst"] = self.connection.recv(1) == b""
-            except TimeoutError:
+            except socket.timeout:
                 pass
             except OSError:
                 stand["client_zuerst"] = True
 
     def do_GET(self):
         self.stand["abrufe"] += 1
+        self.stand["letzter_abruf"] = (self.path, self.headers.get("Connection"))
         super().do_GET()
         if len(self.verbindungen) == 1 and self.stand["abrufe"] == self.abbruch_nach:
             self.stand["abbruch"] = self.close_connection = True
@@ -156,6 +158,11 @@ class VerbindungTests(MitServer):
     def setUp(self):
         super().setUp()
         Verbindungsserver.verbindungen, Verbindungsserver.abbruch_nach = [], None
+
+    def tearDown(self):
+        if MODULE._verbindung is not None:
+            MODULE._verbindung.close()
+            MODULE._verbindung = None
 
     def probe(self):
         with patch.object(MODULE, "NAME_FREQUENZ", "Grid frequency"), patch.object(MODULE, "NAME_STROM_L1", "L1 current"):
@@ -176,8 +183,42 @@ class VerbindungTests(MitServer):
 
     def test_nur_der_letzte_wert_beendet_die_verbindung(self):
         with patch.object(MODULE, "NAME_L2", ""), patch.object(MODULE, "NAME_L3", ""):
-            self.assertEqual(MODULE.probe_nehmen()["l1_v"], 237.68)
+            with patch.object(MODULE, "ende_abwarten", wraps=MODULE.ende_abwarten) as warten:
+                self.assertEqual(MODULE.probe_nehmen()["l1_v"], 237.68)
+                warten.assert_called_once()
+        self.assertIsNone(MODULE._verbindung)
         self.assertEqual([(v["abrufe"], v["client_zuerst"]) for v in Verbindungsserver.verbindungen], [(1, False)])
+
+    def test_ungueltige_spannung_beendet_die_probe_auf_derselben_verbindung(self):
+        werte = {**WERTE, "L1 voltage": ("200", "140 V")}
+        with patch.object(Verbindungsserver, "werte", werte):
+            with self.assertRaisesRegex(MODULE.MesswertFehler, "L1 voltage.*140"):
+                MODULE.probe_nehmen()
+
+        self.assertIsNone(MODULE._verbindung)
+        verbindung, = Verbindungsserver.verbindungen
+        self.assertEqual(verbindung["abrufe"], 2)
+        self.assertEqual(verbindung["letzter_abruf"], ("/jdev/sps/io/L2%20voltage", "close"))
+        self.assertFalse(verbindung["client_zuerst"])
+        self.assertEqual(self.probe()["l1_v"], 237.68)
+        self.assertEqual([v["abrufe"] for v in Verbindungsserver.verbindungen], [2, 5])
+
+    def test_abgebrochene_probe_verbindet_sich_nicht_erneut(self):
+        Verbindungsserver.abbruch_nach = 1
+        werte = {**WERTE, "L1 voltage": ("200", "140 V")}
+        with patch.object(Verbindungsserver, "werte", werte):
+            with self.assertRaisesRegex(MODULE.MesswertFehler, "L1 voltage.*140"):
+                MODULE.probe_nehmen()
+        self.assertIsNone(MODULE._verbindung)
+        self.assertEqual([v["abrufe"] for v in Verbindungsserver.verbindungen], [1])
+
+    def test_warten_auf_verbindungsende_hat_gemeinsame_frist(self):
+        verbindung = Mock()
+        verbindung.recv.side_effect = [b"a", b"b", b""]
+        with patch.object(MODULE.time, "monotonic", side_effect=[0, 0, 2, 3]):
+            MODULE.ende_abwarten(verbindung)
+        self.assertEqual(verbindung.settimeout.call_args_list, [call(3), call(1)])
+        self.assertEqual(verbindung.recv.call_count, 2)
 
 
 class PayloadTests(MitServer):

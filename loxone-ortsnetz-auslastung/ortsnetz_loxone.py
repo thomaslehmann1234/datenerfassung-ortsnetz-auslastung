@@ -121,27 +121,36 @@ def wert_aus_text(text):
 	return float(treffer.group(1).replace(",", "."))
 
 
-def abruf(pfad, letzter):
-	"""GET pfad vom Miniserver -> (Statuscode, Body). Alle Abrufe einer Probe laufen über eine Verbindung, und beim
-	letzten schließt der Miniserver sie, nicht wir: Schließt der Client zuerst, kann ein Miniserver Gen 1 dabei
-	Paketpuffer verlieren, die er erst bei einem Neustart wieder frei gibt."""
+def abruf(name, letzter, *, neue_verbindung=True):
+	"""Liest einen Baustein vom Miniserver und liefert Statuscode und Body.
+
+	Beim letzten Abruf wartet der Client auf den Verbindungsabbau durch den Miniserver.
+	Schließt der Client zuerst, kann ein Miniserver Gen 1 Paketpuffer bis zum Neustart verlieren."""
 	global _verbindung
+	pfad = f"/jdev/sps/io/{urllib.parse.quote(name, safe='')}"
 	kopf = {"Connection": "close" if letzter else "keep-alive"}
 	if LOXONE_USER:
 		zugang = base64.b64encode(f"{LOXONE_USER}:{LOXONE_PASSWORD}".encode("utf-8")).decode("ascii")
 		kopf["Authorization"] = f"Basic {zugang}"
 	while True:
-		neu = _verbindung is None
-		verbindung = _verbindung or http.client.HTTPConnection(LOXONE_HOST, timeout=10)
+		verbindung = _verbindung
 		_verbindung = None
+		neu = verbindung is None or verbindung.sock is None
+		if neu:
+			if not neue_verbindung:
+				raise http.client.NotConnected()
+			verbindung = http.client.HTTPConnection(LOXONE_HOST, timeout=10)
 		try:
 			verbindung.request("GET", pfad, headers=kopf)
 			offen = verbindung.sock.dup()	# hält die Verbindung, http.client gibt sie mit der Antwort auf
 			try:
 				antwort = verbindung.getresponse()
 				body = antwort.read()
-				if antwort.will_close:
-					ende_abwarten(offen)
+				if letzter or antwort.will_close:
+					try:
+						ende_abwarten(offen)
+					finally:
+						verbindung.close()
 				else:
 					_verbindung = verbindung
 			finally:
@@ -149,17 +158,22 @@ def abruf(pfad, letzter):
 			return antwort.status, body
 		except (OSError, http.client.HTTPException):
 			verbindung.close()
-			if neu:
+			if neu or not neue_verbindung:
 				raise
 			# eine behaltene Verbindung kann der Miniserver inzwischen geschlossen haben: einmal neu aufbauen
 
 
 def ende_abwarten(sock):
 	"""Wartet, bis der Miniserver die Verbindung geschlossen hat (etwa 0,2 s nach der Antwort), höchstens 3 s."""
+	frist = time.monotonic() + 3
 	try:
-		sock.settimeout(3)
-		while sock.recv(1024):
-			pass
+		while True:
+			rest = frist - time.monotonic()
+			if rest <= 0:
+				return
+			sock.settimeout(rest)
+			if not sock.recv(1024):
+				return
 	except OSError:
 		pass	# die Antwort ist schon da, nur das Ende blieb aus
 
@@ -167,7 +181,7 @@ def ende_abwarten(sock):
 def loxone_lesen(name, letzter=True):
 	"""Liest den Wert des Bausteins name vom Miniserver, als Zahl. letzter: danach folgt in dieser Probe keiner mehr."""
 	try:
-		status_code, body = abruf(f"/jdev/sps/io/{urllib.parse.quote(name, safe='')}", letzter)
+		status_code, body = abruf(name, letzter)
 		if status_code != 200:
 			raise MesswertFehler(f"'{name}': HTTP {status_code} vom Miniserver.")
 		daten = json.loads(body)
@@ -217,20 +231,27 @@ def optionale_werte():
 def probe_nehmen():
 	"""Liest alle gesetzten Bausteine einmal. Die Spannungen müssen gelesen werden können,
 	ein fehlender optionaler Wert fehlt nur in dieser Probe."""
-	probe = {"zeit": datetime.now(timezone.utc)}
-	spannungen = (("l1_v", NAME_L1), ("l2_v", NAME_L2), ("l3_v", NAME_L3))
+	probe = {"zeit": datetime.now(timezone.utc), "l1_v": -1, "l2_v": -1, "l3_v": -1}
+	phasen = (("l1_v", NAME_L1), ("l2_v", NAME_L2), ("l3_v", NAME_L3))
+	spannungen = [(feld, name) for feld, name in phasen if name]
 	optionale = optionale_werte()
-	folgende = len([name for _feld, name in spannungen if name]) + len(optionale)
-	for feld, name in spannungen:
-		if not name:
-			probe[feld] = -1
-			continue
-		folgende -= 1
-		probe[feld] = spannung_lesen(name, letzter=not folgende)
-	for feld, name, umrechnen, pruefen in optionale:
-		folgende -= 1
+	namen = [name for _, name in spannungen] + [name for _, name, _, _ in optionale]
+	letzter_index = len(namen) - 1
+	for index, (feld, name) in enumerate(spannungen):
+		letzter = index == letzter_index
 		try:
-			wert = umrechnen(loxone_lesen(name, letzter=not folgende))
+			probe[feld] = spannung_lesen(name, letzter=letzter)
+		except MesswertFehler:
+			if not letzter and _verbindung is not None:
+				# Den nächsten Abruf zum Schließen nutzen. Die Probe bleibt verworfen.
+				try:
+					abruf(namen[index + 1], letzter=True, neue_verbindung=False)
+				except (OSError, http.client.HTTPException):
+					pass
+			raise
+	for index, (feld, name, umrechnen, pruefen) in enumerate(optionale, start=len(spannungen)):
+		try:
+			wert = umrechnen(loxone_lesen(name, letzter=index == letzter_index))
 		except MesswertFehler as fehler:
 			log(f"WARNUNG: {fehler}")
 			continue
