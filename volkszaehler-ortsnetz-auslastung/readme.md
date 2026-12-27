@@ -140,7 +140,7 @@ Liegt im Script-Verzeichnis eine Datei `pv_tagesprognose.json`, wird ihr Wert al
 - `datum`: Kalendertag der Prognose im Format `JJJJ-MM-TT` (lokale Zeit)
 - `pv_forecast_kwh`: prognostizierte PV-Erzeugung für den gesamten Tag in kWh (0 bis 100000)
 
-Der Wert wird nur gesendet, wenn `datum` dem heutigen Tag entspricht. Fehlt die Datei, bleibt das Feld ohne Meldung weg. Eine veraltete oder fehlerhafte Datei wird im Log vermerkt.
+Der Wert wird nur gesendet, wenn `datum` dem heutigen Tag entspricht, `PLANT_CAPACITY_KWP` gesetzt ist und er höchstens 10 kWh je kWp beträgt. Fehlt die Datei, bleibt das Feld ohne Meldung weg. Eine veraltete oder fehlerhafte Datei wird im Log vermerkt.
 
 Das erzeugende Script schreibt die Datei atomar über eine temporäre Datei im selben Verzeichnis, zum Beispiel in Python:
 
@@ -183,7 +183,7 @@ Mit `--dry-run` werden die Werte abgerufen, geprüft und als Payload ausgegeben,
 	"l1_v": 231.4,
 	"l2_v": 230.8,
 	"l3_v": 232.1,
-	"integration_version": "volkszaehler-py-1.0",
+	"integration_version": "volkszaehler-py-1.1",
 	"grid_frequency_hz": 49.98,
 	"plant_capacity_kwp": 9.8,
 	"pv_forecast_kwh": 23.4

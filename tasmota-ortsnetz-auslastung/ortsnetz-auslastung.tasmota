@@ -1,10 +1,11 @@
 >D 64
 ; Ortsnetz-Auslastung for Tasmota Smart Meter Interface
-; Version 0.1.0
+; Version 0.1.1
 ;
 ; Change only these values and the GPIO/baud rate in the >M section.
-latitude=52.520008
-longitude=13.404954
+; Nothing is sent while latitude or longitude is 0.
+latitude=0
+longitude=0
 
 ; Values copied from SML descriptor lines.
 l1=0
@@ -19,6 +20,11 @@ cbs=512
 smlj=0
 ; Initialise the Smart Meter Interface after every boot / script save.
 ->sensor53 r
+if latitude==0
+or longitude==0
+then
+print Ortsnetz: set latitude and longitude, nothing is sent
+endif
 
 >S
 ; Descriptor values are indexed from 1. Keep this order in the >M section.
@@ -31,6 +37,8 @@ freq=sml[4]
 ; and all required values have been decoded.
 if upsecs%300==0
 and year>=2025
+and latitude!=0
+and longitude!=0
 and l1>=150
 and l1<=300
 and l2>=150
@@ -39,7 +47,14 @@ and l3>=150
 and l3<=300
 then
 ; Timezone must be set to UTC: `Timezone 0`.  Tasmota's tstamp is then UTC.
-=>WebQuery https://www.ortsnetz-auslastung.de/v1/measurements POST [Content-Type:application/json]{"observed_at":"%tstamp%Z","latitude":%6latitude%,"longitude":%6longitude%,"l1_v":%2l1%,"l2_v":%2l2%,"l3_v":%2l3%,"grid_frequency_hz":%2freq%,"integration_version":"tasmota-0.1.0"}
+; Send the frequency only if the meter provides a valid value.
+if freq>=45
+and freq<=55
+then
+=>WebQuery https://www.ortsnetz-auslastung.de/v1/measurements POST [Content-Type:application/json]{"observed_at":"%tstamp%Z","latitude":%6latitude%,"longitude":%6longitude%,"l1_v":%2l1%,"l2_v":%2l2%,"l3_v":%2l3%,"grid_frequency_hz":%2freq%,"integration_version":"tasmota-0.1.1"}
+else
+=>WebQuery https://www.ortsnetz-auslastung.de/v1/measurements POST [Content-Type:application/json]{"observed_at":"%tstamp%Z","latitude":%6latitude%,"longitude":%6longitude%,"l1_v":%2l1%,"l2_v":%2l2%,"l3_v":%2l3%,"integration_version":"tasmota-0.1.1"}
+endif
 endif
 
 >M 1

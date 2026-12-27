@@ -92,7 +92,9 @@ actions:
       - stop: "Keine gültige Phase"
 
   # 5. Baut aus den Messwerten den API Payload für ortsnetz-auslastung.de
-  #    zusammen und parkt diesen in der Variable "json_payload"
+  #    zusammen und parkt diesen in der Variable "json_payload". Zusatzfelder
+  #    ohne Wert (z.B. Sensor "unavailable") werden weggelassen, die API würde
+  #    sonst die ganze Messung ablehnen.
   - alias: "Payload bauen"
     variables:
       json_payload: >-
@@ -103,7 +105,13 @@ actions:
         {%- if grid_frequency is number -%}
           {%- set p = dict(p, grid_frequency_hz=grid_frequency) -%}
         {%- endif -%}
-        {{ dict(p, **(optional_fields or {})) }}
+        {%- set ns = namespace(out=p) -%}
+        {%- for key, value in (optional_fields or {}).items()
+            if value not in [none, '', 'unknown', 'unavailable']
+            and (key != 'pv_forecast_kwh' or value is number) -%}
+          {%- set ns.out = dict(ns.out, **{key: value}) -%}
+        {%- endfor -%}
+        {{ ns.out }}
 
   # 6. Schreibt Payload ins Log, fürs Debugging (nicht aktiviert)
   - action: system_log.write
@@ -145,6 +153,7 @@ actions:
       - action: persistent_notification.create
         metadata: {}
         data:
+          notification_id: ortsnetz_auslastung
           message: >-
             Fehler bei Aktualisierung ortsnetz-auslastung.de: {{ post_response | to_json }}
 mode: single
