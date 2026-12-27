@@ -19,9 +19,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/vendor/autoload.php';
 
 use PhpMqtt\Client\ConnectionSettings;
+use PhpMqtt\Client\Exceptions\MqttClientException;
 use PhpMqtt\Client\MqttClient;
 
-const INTEGRATION_VERSION = 'php-victron-mqtt-0.1.0';
+const INTEGRATION_VERSION = 'php-victron-mqtt-0.1.1';
 
 function logmsg(string $m): void
 {
@@ -71,8 +72,8 @@ $portal   = (string)$cfg['portal_id'];
 $service  = (string)($cfg['service'] ?? 'grid');
 $instance = (string)($cfg['instance'] ?? '+');
 $phases   = max(1, min(3, (int)($cfg['phases'] ?? 3)));
-$interval = max(60, (int)($cfg['interval'] ?? 300));
-$maxAge   = (int)($cfg['max_age'] ?? 900);
+$interval = max(300, (int)($cfg['interval'] ?? 300));
+$maxAge   = min(300, (int)($cfg['max_age'] ?? 300));
 
 // Standardpfade je Dienst
 $presets = [
@@ -97,13 +98,27 @@ $settings = (new ConnectionSettings())
 if (!empty($m['username'])) {
     $settings = $settings->setUsername($m['username'])->setPassword($m['password'] ?? null);
 }
-$mqtt->connect($settings, true);
+if (!empty($m['tls_ca_file'])) {
+    $settings = $settings->setTlsCertificateAuthorityFile($m['tls_ca_file']);
+}
+try {
+    $mqtt->connect($settings, true);
+} catch (MqttClientException $e) {
+    logmsg('MQTT-Verbindung fehlgeschlagen: ' . $e->getMessage());
+    exit(1);
+}
+$connectedAt = microtime(true);
 logmsg("Verbunden mit {$m['host']}:" . ($m['port'] ?? 1883));
 
-$subscribe = function (string $key, string $path) use ($mqtt, $portal, $service, $instance, &$values, &$stamps, &$seenTopics) {
+$subscribe = function (string $key, string $path) use ($mqtt, $portal, $service, $instance, $connectedAt, &$values, &$stamps, &$seenTopics) {
     $topic = "N/$portal/$service/$instance/$path";
-    $mqtt->subscribe($topic, function (string $t, string $message) use ($key, &$values, &$stamps, &$seenTopics) {
+    $mqtt->subscribe($topic, function (string $t, string $message, bool $retained) use ($key, $connectedAt, &$values, &$stamps, &$seenTopics) {
         $seenTopics[$t] = true;
+        // Direkt nach dem Abonnieren liefert der Broker gespeicherte Werte unbekannten Alters. Später sind es
+        // neue Werte, auch wenn manche Broker (z. B. ioBroker) sie weiterhin als "retained" kennzeichnen.
+        if ($retained && microtime(true) - $connectedAt < 10) {
+            return;
+        }
         $data = json_decode($message, true);
         $v = is_array($data) ? ($data['value'] ?? null) : null;   // null = Gerät meldet "ungültig"
         $values[$key] = is_numeric($v) ? (float)$v : null;
@@ -137,26 +152,28 @@ $buildPayload = function () use (&$values, &$stamps, $cfg, $phases, $maxAge): ?a
     };
     $ok = fn(?float $v) => $v !== null && $v >= 150.0 && $v <= 300.0;
 
-    $l1 = $get('l1');
-    if (!$ok($l1)) {
-        logmsg('L1 fehlt oder unplausibel -> nichts gesendet.');
+    $out = ['l1_v' => -1, 'l2_v' => -1, 'l3_v' => -1];
+    $missing = [];
+    $measuredAt = $now;   // Empfangszeit des ältesten gesendeten Werts
+    for ($n = 1; $n <= $phases; $n++) {
+        $v = $get("l$n");
+        if ($ok($v)) {
+            $out["l{$n}_v"] = round($v, 1);
+            $measuredAt = min($measuredAt, $stamps["l$n"]);
+        } else {
+            $missing[] = "L$n";
+        }
+    }
+    if (count($missing) === $phases) {
+        logmsg('Keine aktuelle, plausible Spannung -> nichts gesendet.');
         return null;
     }
-    $out = ['l1_v' => round($l1, 1), 'l2_v' => -1, 'l3_v' => -1];
-    foreach ([2, 3] as $n) {
-        if ($n > $phases) {
-            continue;
-        }
-        $v = $get("l$n");
-        if (!$ok($v)) {
-            logmsg("L$n fehlt oder unplausibel -> nichts gesendet.");
-            return null;
-        }
-        $out["l{$n}_v"] = round($v, 1);
+    if ($missing) {
+        logmsg('Warnung: ' . implode(', ', $missing) . ' fehlt oder unplausibel -> wird als -1 gesendet.');
     }
 
     $p = [
-        'observed_at'         => gmdate('Y-m-d\TH:i:s\Z'),
+        'observed_at'         => gmdate('Y-m-d\TH:i:s\Z', (int)$measuredAt),
         'latitude'            => (float)$cfg['latitude'],
         'longitude'           => (float)$cfg['longitude'],
     ] + $out + ['integration_version' => INTEGRATION_VERSION];
@@ -231,10 +248,11 @@ if (function_exists('pcntl_signal')) {
 
 $startedAt     = microtime(true);
 $nextSend      = null;
+$refreshed     = true;   // beim Start wurden bereits alle Werte angefordert
 $nextKeepalive = $startedAt + 30;
 
 $mqtt->registerLoopEventHandler(function (MqttClient $client, float $elapsed) use (
-    &$nextSend, &$nextKeepalive, $startedAt, $interval, $test, &$values, &$stamps, &$seenTopics,
+    &$nextSend, &$refreshed, &$nextKeepalive, $startedAt, $interval, $phases, $test, &$values, &$stamps, &$seenTopics,
     $buildPayload, $send, $keepalive
 ) {
     $now = microtime(true);
@@ -262,13 +280,19 @@ $mqtt->registerLoopEventHandler(function (MqttClient $client, float $elapsed) us
 
     // Erste Meldung kurz nach dem Start (sobald Werte da sind, spätestens nach 30 s), dann im Intervall
     if ($nextSend === null) {
-        if ($values['l1'] !== null || ($now - $startedAt) >= 30) {
+        if (!in_array(null, array_slice($values, 0, $phases), true) || ($now - $startedAt) >= 30) {
             $nextSend = $now;
         } else {
             return;
         }
     }
+    // Kurz vor dem Senden alle Werte neu anfordern, damit auch unveränderte aktuell sind
+    if (!$refreshed && $now >= $nextSend - 5) {
+        $keepalive(true);
+        $refreshed = true;
+    }
     if ($now >= $nextSend) {
+        $refreshed = false;
         $nextSend += $interval;
         if ($nextSend < $now) {
             $nextSend = $now + $interval;

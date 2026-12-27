@@ -30,6 +30,7 @@ PHP-Script, das die Netzspannung (L1–L3) und optional die Netzfrequenz eines V
 
 1. MQTT am GX aktivieren: *Einstellungen → Dienste → MQTT am LAN (Klartext)* einschalten
    (oder die SSL-Variante, dann in der Config `'tls' => true` und den passenden Port setzen).
+   Bei einem selbst signierten Zertifikat zusätzlich `'tls_ca_file'` angeben, siehe Fehlersuche.
    Falls du bereits einen eigenen Mosquitto-Broker verwendest, der die Daten des Cerbo spiegelt, nimm dessen Adresse.
 2. **VRM Portal-ID** notieren: *Einstellungen → VRM Online-Portal → VRM-Portal-ID* (12 Zeichen, z. B. `xxxxxxxxxxxx`).
 3. Die Spannungen müssen am GX verfügbar sein, d. h. ein Netzzähler (z. B. Victron EM24/ET340) oder ein Multi/Quattro am Netz ist angeschlossen.
@@ -59,7 +60,7 @@ Wichtige Einstellungen in `config.php`:
 | `service` | `grid` = Netzzähler (Standard), `vebus` = AC-Eingang eines Multi/Quattro |
 | `instance` | Geräteinstanz (z. B. `40`). `'+'` = automatisch, nur bei genau einem passenden Gerät |
 | `phases` | `1` oder `3` |
-| `latitude` / `longitude` | Standort der Messung |
+| `latitude` / `longitude` | Standort der Messung; ohne Koordinaten startet das Script nicht |
 | `plant_capacity_kwp` | Optional: Anlagengröße in kWp |
 | `log_file`, `status_file` | Pfade für Log und Statusdatei |
 
@@ -91,7 +92,7 @@ Typische Meldungen:
 
 Die mitgelieferte Datei `victron-ortsnetz.service` geht davon aus, dass alles in `/opt/victron-ortsnetz` liegt und unter dem Benutzer `www-data` läuft (anpassen bei Bedarf: `User=`, `ExecStart=`-Pfad zu PHP prüfen mit `which php`).
 
-**Variante A – per Link (empfohlen, die Datei bleibt im Projektordner):**
+**Variante A – per Link (die Datei bleibt im Projektordner):**
 
 ```bash
 sudo systemctl link /opt/victron-ortsnetz/victron-ortsnetz.service
@@ -99,11 +100,13 @@ sudo systemctl link /opt/victron-ortsnetz/victron-ortsnetz.service
 
 (entspricht einem Symlink: `sudo ln -s /opt/victron-ortsnetz/victron-ortsnetz.service /etc/systemd/system/victron-ortsnetz.service`)
 
-**Variante B – kopieren:**
+**Variante B – kopieren (empfohlen):**
 
 ```bash
 sudo cp /opt/victron-ortsnetz/victron-ortsnetz.service /etc/systemd/system/
 ```
+
+Der Projektordner gehört dem Benutzer `www-data`. Beim Link könnte er deshalb auch die Dienstdatei ändern, die systemd mit root-Rechten einliest.
 
 Dann aktivieren und starten:
 
@@ -128,7 +131,8 @@ journalctl -u victron-ortsnetz -f             # Live-Log
 ```
 [2026-10-21 10:05:00] Gesendet OK (202): L1=230.1 L2=229.8 L3=230.5 f=50.01 | Ampel: green
 [2026-10-21 10:10:00] FEHLER beim Senden (...): API nicht erreichbar
-[2026-10-21 10:15:00] L2 fehlt oder unplausibel -> nichts gesendet.
+[2026-10-21 10:15:00] Warnung: L2 fehlt oder unplausibel -> wird als -1 gesendet.
+[2026-10-21 10:20:00] Keine aktuelle, plausible Spannung -> nichts gesendet.
 ```
 
 **Statusdatei** (`status.json`):
@@ -146,8 +150,10 @@ Ist `last_success` älter als ca. 10 Minuten, stimmt etwas nicht.
 
 ## Verhalten und Validierung
 
-- Das Script sendet beim Start sobald Werte vorliegen (spätestens nach 30 s), danach alle `interval` Sekunden (Standard 300, Minimum 60).
-- Es sendet nur, wenn alle erwarteten Phasen zwischen **150 und 300 V** liegen und nicht älter als `max_age` (Standard 15 min) sind. Die Frequenz wird nur bei 45–55 Hz mitgesendet.
+- Das Script sendet beim Start sobald Werte vorliegen (spätestens nach 30 s), danach alle `interval` Sekunden (Standard und Minimum 300).
+- Gesendet werden nur Spannungen zwischen **150 und 300 V**, die nicht älter als `max_age` (Standard und Maximum 5 min) sind. Fehlt eine erwartete Phase, wird sie als `-1` gesendet und eine Warnung ins Log geschrieben; ohne gültige Phase wird nichts gesendet. Die Frequenz wird nur bei 45–55 Hz mitgesendet.
+- Kurz vor jeder Meldung fordert das Script alle Werte beim GX neu an. Als Messzeit (`observed_at`) sendet es den Zeitpunkt, zu dem der älteste gesendete Spannungswert eingetroffen ist.
+- Werte, die ein Broker direkt nach dem Verbinden aus seinem Speicher liefert (retained), werden nicht verwendet, weil ihr Alter unbekannt ist.
 - Einphasige Anlagen: `phases => 1`; L2 und L3 werden als `-1` übertragen.
 - Zum GX sendet das Script alle 30 s ein MQTT-Keepalive (`R/<Portal-ID>/keepalive`), damit der GX Werte weiter veröffentlicht.
 
@@ -160,6 +166,7 @@ Ist `last_success` älter als ca. 10 Minuten, stimmt etwas nicht.
 | `vendor/autoload.php` nicht gefunden | `composer install` im Ordner ausführen |
 | Dienst startet nicht | `journalctl -u victron-ortsnetz -e`; PHP-Pfad und `User=` in der Service-Datei prüfen |
 | Keine Schreibrechte für Log/Status | `chown -R www-data:www-data /opt/victron-ortsnetz` |
+| `certificate verify failed` bei `'tls' => true` | Der Broker nutzt ein selbst signiertes Zertifikat. Mit `openssl s_client -connect <broker>:8883 </dev/null \| openssl x509 > broker.crt` speichern und als `'tls_ca_file'` eintragen. `host` muss dem Namen im Zertifikat entsprechen |
 | API-Antwort 4xx | Meldung im Log lesen (z. B. Koordinaten oder Werte ungültig) |
 | Werte bleiben nach einigen Minuten aus | Keepalive-Optionen des GX/der Firmware prüfen (Issue im Projekt melden) |
 

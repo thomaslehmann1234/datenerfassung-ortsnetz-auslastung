@@ -14,6 +14,7 @@ return [
         'username' => null,      // nur falls nötig
         'password' => null,
         'tls'      => false,
+        // 'tls_ca_file' => __DIR__ . '/broker.crt', // Zertifikat des Brokers, falls selbst signiert
     ],
 
     // VRM Portal-ID des GX-Geräts (Cerbo: Einstellungen -> VRM Online-Portal -> VRM-Portal-ID)
@@ -36,8 +37,8 @@ return [
     // 'frequency_path' => 'Ac/Frequency',   // null = keine Frequenz senden
 
     // --- Standort (OpenStreetMap: Rechtsklick -> "Abfrage starten") ---
-    'latitude'  => 52.0000,
-    'longitude' => 8.0000,
+    'latitude'  => null,     // Pflicht, z.B. 52.520008
+    'longitude' => null,     // Pflicht, z.B. 13.404954
 
     // --- Optional ---
     'plant_capacity_kwp' => null,               // z.B. 9.8
@@ -50,8 +51,8 @@ return [
     'status_file' => __DIR__ . '/status.json',
 
     // --- Technik ---
-    'interval'     => 300,   // Sekunden zwischen den Meldungen
-    'max_age'      => 900,   // Messwerte älter als 15 min werden nicht gesendet
+    'interval'     => 300,   // Sekunden zwischen den Meldungen (Minimum 300)
+    'max_age'      => 300,   // Messwerte älter als 5 min werden nicht gesendet (Maximum 300)
     'api_url'      => 'https://www.ortsnetz-auslastung.de/v1/measurements',
     'http_timeout' => 10,
 ];
