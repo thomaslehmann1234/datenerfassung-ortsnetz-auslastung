@@ -22,6 +22,8 @@ Der klassische Shelly 3EM (Gen1) kann keine Shelly Scripts ausführen und wird v
 4. Passe im Block `CONFIG` mindestens `latitude` und `longitude` an. Die API-Adresse kann normalerweise unverändert bleiben. Details weiter unten > Standortkoordinaten finden
 5. Speichere das Script, starte es und aktiviere **Run on startup**.
 
+Beim **Shelly Pro EM50** stehen die Einstellungen nicht im Block `CONFIG`, sondern in den ersten fünf Zeilen des Scripts ([Anleitung als PDF](pro-EM50-readme.pdf)). Ohne `la` und `lo` startet es nicht. Die Anlagengröße `ca` ist optional. Eine PV-Prognose für heute (`pp` weiter unten im Script, in kWh) wird nur gesendet, wenn `ca` gesetzt ist und sie höchstens 10 kWh je kWp beträgt.
+
 ### Standortkoordinaten finden
 
 Öffne [OpenStreetMap](https://www.openstreetmap.org/), suche nach deinem Ort oder deiner Adresse und zoome auf den Messort. Ein Rechtsklick auf den gewünschten Punkt zeigt die Koordinaten; über **Adresse anzeigen** > **Intern** lassen sie sich kopieren. Übernimm sie im Dezimalformat in den `CONFIG`-Block, zum Beispiel:
