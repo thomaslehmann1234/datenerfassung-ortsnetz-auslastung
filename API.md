@@ -48,6 +48,10 @@ die Darstellung sofort.
 }
 ```
 
+Eine Messung lässt sich vor dem ersten Senden offline prüfen, auch auf unbekannte Feldnamen:
+`python3 tools/check_payload.py messung.json`. Die Feldregeln stehen maschinenlesbar in
+[`schema/measurement.schema.json`](schema/measurement.schema.json).
+
 ## Responses
 
 | Status | Bedeutung |
