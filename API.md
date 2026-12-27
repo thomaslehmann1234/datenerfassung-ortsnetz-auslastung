@@ -12,6 +12,8 @@ Der Endpoint ist öffentlich und benötigt keine Authentifizierung. Jede Messung
 ## Sendeintervall
 
 Messungen sollen pro Messquelle alle **300 Sekunden (5 Minuten)** gesendet werden. Das Sendeintervall wird durch den Client bzw. die Integration gesteuert.
+Clients, die per cron oder Timer zur vollen Minute starten, sollten vor dem Senden zufällig 0 bis 60 Sekunden warten,
+damit nicht alle gleichzeitig senden. `observed_at` bleibt der Zeitpunkt der Messung.
 
 Ausdrückliche Notstrom-Zustandswechsel dürfen zusätzlich sofort übertragen werden.
 Die Karte lädt ihre Messpunkte weiterhin alle 15 Minuten nach; „Jetzt“ aktualisiert
@@ -167,6 +169,9 @@ löscht den gespeicherten Wert (SQL-`NULL`). Ein gültiger Wert setzt oder erset
 ihn. Dafür ist eine Serverversion erforderlich, die das ausdrückliche Löschen
 dieser Standortangaben unterstützt.
 Nach einem Standortwechsel durch geänderte Koordinaten müssen sie erneut gesendet werden.
+Das gilt auch nach mehr als 72 Stunden ohne Messung: Dann wird der Standort einschließlich
+dieser Angaben gelöscht. Dauerhaft laufende Clients senden sie deshalb nach einer so langen
+Unterbrechung oder nach HTTP 422 erneut mit.
 
 | Feld | Typ / Bereich | Bedeutung |
 | --- | --- | --- |
@@ -200,7 +205,8 @@ gespeichert. Stundenwerte erhalten das kleinste gemeldete `_min`, größte `_max
 und den arithmetischen Mittelwert der übrigen verfügbaren Werte. Fehlende Werte
 werden ignoriert; ein fehlender Stundenwert bleibt `null`, nicht 0.
 Es wird nicht zwischen Messungen interpoliert. Die Aufbewahrung bleibt:
-Rohmessungen 30 Tage, Stundenaggregate drei Jahre. Alte Datensätze erhalten
+Rohmessungen 30 Tage, Stundenaggregate drei Jahre. Standorte ohne neue Messung seit mehr
+als 72 Stunden werden mit Verlauf und Standortangaben gelöscht. Alte Datensätze erhalten
 keine erfundenen Zusatzwerte. Bestehende Karten- und Statistikdiagramme ändern sich nicht.
 
 Beispiel zusätzlicher Felder (Auszug, kein vollständiger Request):
