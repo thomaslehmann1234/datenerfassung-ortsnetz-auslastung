@@ -24,8 +24,10 @@ erfolgen, siehe README.md.
 import http.client
 import json
 import os
+import random
 import signal
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -47,12 +49,16 @@ LONGITUDE = None	# z. B. 13.40
 PLANT_CAPACITY_KWP = None	# z. B. 9.8
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "smartwb-0.1.0"
+INTEGRATION_VERSION = "smartwb-0.1.1"
 SMARTMETER_MODEL = "smartWB"
 
 # Maximale Gesamtlaufzeit eines Aufrufs in Sekunden. Die HTTP-Timeouts begrenzen nur einzelne
 # Netzwerkoperationen, langsam weiter eintreffende Daten würden den Prozess sonst beliebig lange offenhalten.
 MAX_LAUFZEIT_S = 60
+
+# Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden (0 = aus).
+# Sie zählt zur Laufzeit und muss deshalb deutlich unter MAX_LAUFZEIT_S bleiben.
+SENDEZUFALL_S = 30
 
 # =======================================================================
 
@@ -188,6 +194,14 @@ def payload_erstellen():
 	return payload
 
 
+def sendeverzoegern():
+	"""Wartet zufällig bis zu SENDEZUFALL_S Sekunden, observed_at bleibt die Messzeit."""
+	wartezeit = random.randint(0, SENDEZUFALL_S)
+	if wartezeit:
+		log(f"Sendeversatz: warte {wartezeit} s, damit nicht alle Quellen gleichzeitig senden.")
+		time.sleep(wartezeit)
+
+
 def senden(payload):
 	anfrage = urllib.request.Request(
 		API_URL,
@@ -233,6 +247,7 @@ def main():
 		print(json.dumps(payload, indent="\t", ensure_ascii=False))
 		return
 
+	sendeverzoegern()
 	senden(payload)
 
 

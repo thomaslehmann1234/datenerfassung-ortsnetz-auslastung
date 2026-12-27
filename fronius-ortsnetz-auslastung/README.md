@@ -92,6 +92,7 @@ Die Konfiguration steht im Block am Anfang von `ortsnetz_fronius.py` oder wird p
 | `LATITUDE`, `LONGITUDE` | ja | Ungefährer Standort in Dezimalgrad, z. B. `52.52` und `13.40`. Sind sie nicht gesetzt, bricht das Script ab |
 | `PLANT_CAPACITY_KWP` | – | Installierte PV-Leistung in kWp (größer 0, höchstens 1000), `None` = nicht senden |
 | `MAX_ABWEICHUNG_S` | – | Maximale Abweichung des Zähler-Zeitstempels von der Systemzeit in Sekunden, Standard `600` |
+| `SENDEZUFALL_S` | – | Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `60`, `0` = aus |
 | `API_URL` | – | Endpunkt der Ortsnetz-Auslastung-API |
 | `INTEGRATION_VERSION` | – | Kennung dieser Integration |
 
@@ -123,7 +124,7 @@ Mit `--dry-run` werden die Werte abgerufen, geprüft und als Payload ausgegeben,
 	"l1_v": 227.7,
 	"l2_v": 227.6,
 	"l3_v": 228.5,
-	"integration_version": "fronius-0.1.0",
+	"integration_version": "fronius-0.1.1",
 	"grid_frequency_hz": 50.0,
 	"plant_capacity_kwp": 9.8,
 	"smartmeter_model": "Smart Meter TS 5kA-3"

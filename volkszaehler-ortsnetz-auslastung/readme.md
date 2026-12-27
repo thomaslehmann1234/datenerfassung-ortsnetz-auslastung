@@ -122,6 +122,7 @@ Die Konfiguration steht im Block am Anfang von `ortsnetz_auslastung.py`.
 | `PV_PROGNOSE_DATEI` | – | Dateiname der PV-Tagesprognose relativ zum Script-Verzeichnis, Standard `"pv_tagesprognose.json"`, `""` = nicht verwenden |
 | `SMARTMETER_MODEL` | – | Freie Bezeichnung des Zählers, höchstens 120 Zeichen |
 | `MAX_ALTER_S` | – | Maximales Alter eines Messwerts in Sekunden, Standard `600` |
+| `SENDEZUFALL_S` | – | Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `60`, `0` = aus |
 | `API_URL` | – | Endpunkt der Ortsnetz-Auslastung-API |
 | `INTEGRATION_VERSION` | – | Kennung dieser Integration |
 
@@ -183,7 +184,7 @@ Mit `--dry-run` werden die Werte abgerufen, geprüft und als Payload ausgegeben,
 	"l1_v": 231.4,
 	"l2_v": 230.8,
 	"l3_v": 232.1,
-	"integration_version": "volkszaehler-py-1.0",
+	"integration_version": "volkszaehler-py-1.1",
 	"grid_frequency_hz": 49.98,
 	"plant_capacity_kwp": 9.8,
 	"pv_forecast_kwh": 23.4

@@ -54,7 +54,7 @@ class PayloadTests(unittest.TestCase):
         payload = self.payload(BEISPIEL)
         self.assertEqual((payload["l1_v"], payload["l2_v"], payload["l3_v"]), (228.28, 231.85, 232.07))
         self.assertEqual(payload["smartmeter_model"], "smartWB")
-        self.assertEqual(payload["integration_version"], "smartwb-0.1.0")
+        self.assertEqual(payload["integration_version"], "smartwb-0.1.1")
         self.assertNotIn("grid_frequency_hz", payload)
         self.assertNotIn("plant_capacity_kwp", payload)
         self.assertRegex(payload["observed_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -99,6 +99,29 @@ class LaufzeitTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as fehler:
             time.sleep(3)
         self.assertIn("Maximale Laufzeit", str(fehler.exception))
+
+
+class SendeversatzTests(unittest.TestCase):
+    def ablauf(self, *argumente):
+        """Ruft main() auf und liefert die Reihenfolge von Messen, Warten und Senden."""
+        schritte = []
+        with patch.object(MODULE.sys, "argv", ["script", *argumente]), patch.multiple(
+            MODULE,
+            konfiguration_laden=lambda: None,
+            konfiguration_pruefen=lambda: None,
+            laufzeit_begrenzen=lambda: None,
+            payload_erstellen=lambda: schritte.append("messen"),
+            senden=lambda payload: schritte.append("senden"),
+            log=lambda text: None,
+        ), patch.object(MODULE.random, "randint", return_value=20), patch.object(
+            MODULE.time, "sleep", side_effect=schritte.append
+        ), patch("builtins.print"):
+            MODULE.main()
+        return schritte
+
+    def test_warten_nach_dem_messen_und_nicht_bei_dry_run(self):
+        self.assertEqual(self.ablauf(), ["messen", 20, "senden"])
+        self.assertEqual(self.ablauf("--dry-run"), ["messen"])
 
 
 class EinstellungTests(unittest.TestCase):

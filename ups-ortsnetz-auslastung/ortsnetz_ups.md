@@ -112,6 +112,8 @@ Vor der Einrichtung von Cron sollte das Script einmal manuell ausgeführt werden
 /share/Public/ortsnetz-ups.sh
 ```
 
+Vor dem Senden wartet das Script bis zu 60 Sekunden, damit nicht alle Quellen gleichzeitig senden (`SENDEZUFALL_S`, `0` = aus).
+
 Danach das Log prüfen:
 
 ```bash

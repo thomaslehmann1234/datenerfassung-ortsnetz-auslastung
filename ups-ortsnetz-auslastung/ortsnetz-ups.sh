@@ -55,6 +55,10 @@ API_URL="https://www.ortsnetz-auslastung.de/v1/measurements"
 # Lokale Logdatei
 LOG="/share/Public/ortsnetz-ups.log"
 
+# Maximale zufällige Wartezeit vor dem Senden in Sekunden,
+# damit nicht alle Quellen gleichzeitig senden (0 = aus)
+SENDEZUFALL_S=60
+
 
 # ------------------------------------------------------------
 # Messwerte aus NUT lesen
@@ -118,7 +122,7 @@ PAYLOAD=$(cat <<EOF
   "l2_v": -1,
   "l3_v": -1,
   "smartmeter_model": "NUT-connected UPS",
-  "integration_version": "nut-shell-0.1"
+  "integration_version": "nut-shell-0.2"
 }
 EOF
 )
@@ -127,6 +131,9 @@ EOF
 # ------------------------------------------------------------
 # Messwert übertragen
 # ------------------------------------------------------------
+
+# Die Prozess-ID dient als Zufallszahl, $RANDOM gibt es nicht in jeder Shell
+sleep $(( $$ % (SENDEZUFALL_S + 1) ))
 
 TMP_RESPONSE="/tmp/ortsnetz-response.$$"
 

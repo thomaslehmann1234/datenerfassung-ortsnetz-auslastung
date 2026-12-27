@@ -3,9 +3,11 @@
 
 import json
 import math
+import random
 import socket
 import struct
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -36,8 +38,10 @@ MODBUS_L2_REGISTER = None
 MODBUS_L3_REGISTER = None
 MODBUS_FREQUENCY_REGISTER = None
 
+MAX_SEND_DELAY_S = 60           # maximale zufällige Wartezeit vor dem Senden in Sekunden, 0 = aus
+
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "evcc-source-py-1.0"
+INTEGRATION_VERSION = "evcc-source-py-1.1"
 
 
 class MeasurementError(RuntimeError):
@@ -151,6 +155,14 @@ def payload():
     return result
 
 
+def wait_before_send():
+    """Wartet zufällig bis zu MAX_SEND_DELAY_S Sekunden, observed_at bleibt die Messzeit."""
+    delay = random.randint(0, MAX_SEND_DELAY_S)
+    if delay:
+        print(f"Sendeversatz: warte {delay} s, damit nicht alle Quellen gleichzeitig senden.", flush=True)
+        time.sleep(delay)
+
+
 def send(data):
     request = urllib.request.Request(
         API_URL,
@@ -174,6 +186,7 @@ def main():
         if "--dry-run" in sys.argv:
             print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
+            wait_before_send()
             send(data)
             print("Messung übertragen.")
     except MeasurementError as error:

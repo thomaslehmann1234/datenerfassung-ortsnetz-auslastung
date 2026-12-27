@@ -34,7 +34,7 @@ Getestet mit ecoflow-mqtt 1.4.9.
    - optional `plantCapacityKwp`
 4. Für den ersten Lauf `debug: true` setzen und das Script starten. Im Log muss eine Zeile mit `"accepted":true` erscheinen. Danach `debug: false` setzen.
 
-Das Script sendet sofort nach dem Start und danach alle fünf Minuten.
+Das Script sendet sofort nach dem Start und danach alle fünf Minuten, gerechnet ab dem Start. So senden nicht alle Installationen in derselben Sekunde.
 
 Koordinaten lassen sich mit [OpenStreetMap](https://www.openstreetmap.org/) bestimmen: Standort suchen, Rechtsklick auf die Karte und **„Abfrage starten“** wählen.
 

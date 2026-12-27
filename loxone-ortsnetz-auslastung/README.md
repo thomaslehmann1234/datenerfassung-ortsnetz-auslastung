@@ -12,7 +12,7 @@ Im Dauerbetrieb liest das Script alle 10 Sekunden und sendet alle fünf Minuten 
 ```
 2. Der Miniserver liefert den Wert mit Einheit, zum Beispiel `"237.68 V"`; das Script übernimmt die Zahl am Anfang.
 3. Spannungen müssen zwischen 150 V und 300 V liegen, sonst wird die Probe verworfen. Ein optionaler Wert, der nicht gelesen werden kann oder nicht plausibel ist, fehlt nur in dieser Probe.
-4. Im Dauerbetrieb wird an jeder Fünf-Minuten-Grenze (:00, :05, ...) die letzte Probe als Messung gesendet, dazu `l1_v_min` / `l1_v_max` / `l1_v_avg` usw. über alle Proben des Intervalls. Ein Intervall ohne gültige Probe wird nicht gesendet.
+4. Im Dauerbetrieb wird alle fünf Minuten die letzte Probe als Messung gesendet (mit zufälligem Versatz je Start, damit nicht alle Quellen gleichzeitig senden), dazu `l1_v_min` / `l1_v_max` / `l1_v_avg` usw. über alle Proben des Intervalls. Ein Intervall ohne gültige Probe wird nicht gesendet.
 5. `observed_at` ist die Zeit der letzten Probe (UTC). Die Uhrzeit des Rechners muss stimmen (NTP).
 
 ## Voraussetzungen

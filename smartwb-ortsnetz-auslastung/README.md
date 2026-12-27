@@ -73,6 +73,7 @@ Die Konfiguration steht im Block am Anfang von `ortsnetz_smartwb.py` oder wird p
 | `SMARTWB_HOST` | ja | IP-Adresse oder Hostname der Wallbox im Heimnetz, optional mit Port. Ist sie nicht gesetzt, bricht das Script ab |
 | `LATITUDE`, `LONGITUDE` | ja | Ungefährer Standort in Dezimalgrad, z. B. `52.52` und `13.40`. Sind sie nicht gesetzt, bricht das Script ab |
 | `PLANT_CAPACITY_KWP` | – | Installierte PV-Leistung in kWp (größer 0, höchstens 1000), `None` = nicht senden |
+| `SENDEZUFALL_S` | – | Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `30`, `0` = aus (nur im Script) |
 | `API_URL` | – | Endpunkt der Ortsnetz-Auslastung-API (nur im Script) |
 | `INTEGRATION_VERSION` | – | Kennung dieser Integration (nur im Script) |
 
@@ -103,7 +104,7 @@ Mit `--dry-run` werden die Werte abgerufen, geprüft und als Payload ausgegeben,
 	"l2_v": 231.85,
 	"l3_v": 232.07,
 	"smartmeter_model": "smartWB",
-	"integration_version": "smartwb-0.1.0"
+	"integration_version": "smartwb-0.1.1"
 }
 ```
 
