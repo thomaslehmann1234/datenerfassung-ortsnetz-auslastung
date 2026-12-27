@@ -102,7 +102,7 @@ LONGITUDE="X.XXX"
 upsc -l
 ```
 
-Bei den Koordinaten muss nicht zwingend die exakte Hausposition verwendet werden. Für die Ortsnetz-Auswertung kann eine leicht gerundete Position sinnvoll sein.
+Bei den Koordinaten muss nicht zwingend die exakte Hausposition verwendet werden. Für die Ortsnetz-Auswertung kann eine leicht gerundete Position sinnvoll sein. Solange hier keine Dezimalzahlen stehen, sendet das Script nichts und schreibt den Grund ins Log.
 
 ## Manueller Test
 

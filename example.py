@@ -1,40 +1,54 @@
 #!/usr/bin/env python3
-"""Minimal example client for the Ortsnetz-Auslastung measurement API."""
+"""Minimal example client for the Ortsnetz-Auslastung measurement API.
 
-from datetime import UTC, datetime
+Prints the payload. The measurement is only sent with --send.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import json
+import sys
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-LATITUDE = 52.520008  # Replace with your measurement location.
-LONGITUDE = 13.404954  # Replace with your measurement location.
+LATITUDE = None  # Set to your measurement location in decimal degrees.
+LONGITUDE = None  # Set to your measurement location in decimal degrees.
 
 
-def send_measurement(
+def build_payload(
     l1_v: float,
     l2_v: float,
     l3_v: float,
     frequency_hz: float | None = None,
     *,
+    plant_capacity_kwp: float | None = None,
     pv_forecast_kwh: float | None = None,
 ) -> dict:
-    """Send measured values and optionally today's total PV forecast in kWh."""
+    """Build a measurement, optionally with plant size and today's total PV forecast in kWh."""
     payload = {
-        "observed_at": datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        "observed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
         "l1_v": l1_v,
         "l2_v": l2_v,
         "l3_v": l3_v,
         "smartmeter_model": "Example smart meter",
-        "integration_version": "python-example-0.2.0",
+        "integration_version": "python-example-0.2.1",
     }
     if frequency_hz is not None:
         payload["grid_frequency_hz"] = frequency_hz
-    if pv_forecast_kwh is not None:
-        payload["pv_forecast_kwh"] = pv_forecast_kwh
+    if plant_capacity_kwp is not None:
+        payload["plant_capacity_kwp"] = plant_capacity_kwp
+        # The API needs the plant size and rejects more than 10 kWh per kWp.
+        if pv_forecast_kwh is not None and pv_forecast_kwh <= 10 * plant_capacity_kwp:
+            payload["pv_forecast_kwh"] = pv_forecast_kwh
+    return payload
 
+
+def send_measurement(payload: dict) -> dict:
+    """Send the measurement and return the API response."""
     request = Request(
         API_URL,
         data=json.dumps(payload).encode("utf-8"),
@@ -46,11 +60,18 @@ def send_measurement(
 
 
 if __name__ == "__main__":
+    if LATITUDE is None or LONGITUDE is None:
+        sys.exit("Set LATITUDE and LONGITUDE to your measurement location first.")
+
+    # Example values: replace them with your own measured values before using --send.
+    payload = build_payload(229.8, 230.1, 230.0, 50.01)
+    print(json.dumps(payload, indent=2))
+    if "--send" not in sys.argv[1:]:
+        sys.exit()
+
     try:
-        # Replace with today's total PV forecast (0–100000 kWh), or omit it.
-        result = send_measurement(229.8, 230.1, 230.0, 50.01, pv_forecast_kwh=24.5)
-        print(json.dumps(result, indent=2))
+        print(json.dumps(send_measurement(payload), indent=2))
     except HTTPError as error:
-        print(f"API responded with HTTP {error.code}: {error.read().decode('utf-8')}")
+        sys.exit(f"API responded with HTTP {error.code}: {error.read().decode('utf-8')}")
     except URLError as error:
-        print(f"Could not reach API: {error.reason}")
+        sys.exit(f"Could not reach API: {error.reason}")

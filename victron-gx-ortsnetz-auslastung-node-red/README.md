@@ -46,8 +46,8 @@ Der Flow wird von Node-RED gespeichert und läuft nach einem Neustart oder Firmw
 Im Function-Node „Messung erstellen“:
 
 ```js
-const LATITUDE = 52.520008;
-const LONGITUDE = 13.404954;
+const LATITUDE = null;           // eigene Koordinaten in Dezimalgrad
+const LONGITUDE = null;
 const PLANT_KWP = null;          // optional: tatsächliche installierte PV-Leistung in kWp
 const PV_FORECAST_KWH = null;    // optional, z. B. 24.5
 const SMARTMETER_MODEL = "Victron GX NodeRed";
@@ -75,8 +75,9 @@ Koordinaten lassen sich über [OpenStreetMap](https://www.openstreetmap.org/) be
 - Spannungen werden nur zwischen **150 und 300 V** akzeptiert und auf 0,1 V gerundet, sonst als `-1` übertragen.
 - Die Frequenz wird nur bei **45–55 Hz** mitgesendet und auf 0,01 Hz gerundet.
 - Werte, die länger als `MAX_AGE_MS` (Standard 60 s) nicht aktualisiert wurden, gelten als ungültig, zum Beispiel wenn ein Gerät getrennt wurde.
-- `PLANT_KWP` und `PV_FORECAST_KWH` werden nur übertragen, wenn sie gesetzt sind.
-- Als `integration_version` wird `venus-nodered-0.1.0` gesendet.
+- Ohne `LATITUDE` und `LONGITUDE` wird nichts gesendet.
+- `PLANT_KWP` und `PV_FORECAST_KWH` werden nur übertragen, wenn sie gesetzt sind. Die Prognose braucht `PLANT_KWP` und darf höchstens 10 kWh je kWp betragen, sonst wird sie weggelassen.
+- Als `integration_version` wird `venus-nodered-0.1.1` gesendet.
 
 ## Kontrolle im Betrieb
 
@@ -92,6 +93,7 @@ Grün bedeutet Ampel „green“, blau eine andere Ampelfarbe, rot einen Fehler.
 
 Warnungen erscheinen im Debug-Fenster von Node-RED.
 
+- `LATITUDE und LONGITUDE ... eintragen`: Koordinaten im Function-Node „Messung erstellen“ fehlen.
 - `Keine gültige L1-Spannung`: Victron-Node ohne ausgewähltes Gerät, falsche Geräteinstanz, Node-Name geändert oder das Gerät liefert keinen plausiblen L1-Wert.
 - `HTTP ...`: Die API hat den Request abgelehnt, zum Beispiel wegen ungültiger Koordinaten; die Antwort steht in der Warnung.
 - `Übertragung fehlgeschlagen`: Internetzugang, DNS und Systemzeit des GX-Geräts prüfen.

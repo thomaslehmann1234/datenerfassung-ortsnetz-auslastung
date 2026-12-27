@@ -63,6 +63,16 @@ LOG="/share/Public/ortsnetz-ups.log"
 # Zeitstempel in UTC / ISO 8601
 TIMESTAMP="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
+# Ohne eigene Koordinaten wird nichts gesendet
+for KOORDINATE in "$LATITUDE" "$LONGITUDE"; do
+    case "$KOORDINATE" in
+        ''|*[!0-9.-]*)
+            echo "$TIMESTAMP invalid_coordinate=\"$KOORDINATE\" LATITUDE und LONGITUDE im Script als Dezimalzahl eintragen" | tee -a "$LOG" >&2
+            exit 1
+            ;;
+    esac
+done
+
 if ! VOLTAGE="$(upsc "$UPS_NAME" input.voltage 2>/dev/null)"; then
     echo "$TIMESTAMP upsc_failed metric=input.voltage" >> "$LOG"
     exit 1
@@ -118,7 +128,7 @@ PAYLOAD=$(cat <<EOF
   "l2_v": -1,
   "l3_v": -1,
   "smartmeter_model": "NUT-connected UPS",
-  "integration_version": "nut-shell-0.1"
+  "integration_version": "nut-shell-0.2"
 }
 EOF
 )

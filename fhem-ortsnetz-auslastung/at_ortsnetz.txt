@@ -1,10 +1,10 @@
 +*00:05:00 {
-  # Ortsnetz-Auslastung fuer FHEM, Version fhem-0.3
+  # Ortsnetz-Auslastung fuer FHEM, Version fhem-0.4
   # Einfuegen im DEF-Feld des at-Devices (einfache Semikolons, siehe README)
 
   # ---- Konfiguration ---------------------------------------------------
-  my $lat   = 51.123;      # Breitengrad, ungefaehr (3 Nachkommastellen)
-  my $lon   = 10.123;      # Laengengrad, ungefaehr (3 Nachkommastellen)
+  my $lat   = undef;       # Breitengrad, ungefaehr (3 Nachkommastellen), z. B. 51.123
+  my $lon   = undef;       # Laengengrad, ungefaehr (3 Nachkommastellen), z. B. 10.123
 
   # Pro Phase [Device, Reading mit der Spannung in Volt].
   # Nicht gemessene Phase: [] eintragen, sie wird als -1 gesendet.
@@ -32,6 +32,10 @@
     readingsBulkUpdate($hash, 'redispatch', 'unbekannt');
     readingsEndUpdate($hash, 1);
   };
+  if (!defined($lat) || !defined($lon)) {
+    $ungueltig->($defs{$name}, 'nicht gesendet: $lat und $lon in der Konfiguration eintragen');
+    return;
+  }
   my (@u, $fehlt);
   my $i = 0;
   foreach my $s (@src) {
@@ -56,7 +60,7 @@
     latitude    => $lat + 0,
     longitude   => $lon + 0,
     l1_v => $u[0], l2_v => $u[1], l3_v => $u[2],
-    integration_version => 'fhem-0.3',
+    integration_version => 'fhem-0.4',
   );
   if (@freq) {
     my $f = ReadingsNum($freq[0], $freq[1], 0);

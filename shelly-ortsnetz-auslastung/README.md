@@ -19,7 +19,7 @@ Der klassische Shelly 3EM (Gen1) kann keine Shelly Scripts ausführen und wird v
 1. Öffne die Weboberfläche des Shelly und wechsle zu **Scripts**.
 2. Erstelle ein neues Script, beispielsweise `ortsnetz-auslastung`.
 3. Kopiere den Inhalt vom für den entsprechenden Shelly passenden Script in den Editor.
-4. Passe im Block `CONFIG` mindestens `latitude` und `longitude` an. Die API-Adresse kann normalerweise unverändert bleiben. Details weiter unten > Standortkoordinaten finden
+4. Passe im Block `CONFIG` mindestens `latitude` und `longitude` an, ohne diese beiden Werte sendet das Script nichts. Die API-Adresse kann normalerweise unverändert bleiben. Details weiter unten > Standortkoordinaten finden
 5. Speichere das Script, starte es und aktiviere **Run on startup**.
 
 ### Standortkoordinaten finden
