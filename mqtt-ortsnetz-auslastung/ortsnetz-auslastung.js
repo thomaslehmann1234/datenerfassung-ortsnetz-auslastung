@@ -1,6 +1,6 @@
 /*
  * Ortsnetz-Auslastung for MQTT
- * Version: 0.3.0
+ * Version: 0.3.1
  *
  * Requires Node.js >= 18 and the npm package "mqtt".
  */
@@ -8,8 +8,8 @@
 const mqtt = require('mqtt');
 
 const CONFIG = {
-    latitude: 52.520008,
-    longitude: 13.404954,
+    latitude: null, // required, e.g. 52.520008
+    longitude: null, // required, e.g. 13.404954
     brokerUrl: 'mqtt://broker.local:1883',
     username: '',
     password: '',
@@ -20,20 +20,28 @@ const CONFIG = {
     jsonKey: '', // optional: key inside a JSON payload, e.g. 'value' or 'data.voltage'
     maxValueAgeMs: 6 * 60 * 1000,
     uploadIntervalMs: 5 * 60 * 1000,
-    smartmeterModel: 'SDM630',
-    plant_capacity_kwp: 5.0, // in kWp
+    smartmeterModel: '', // optional, e.g. 'SDM630'
+    plant_capacity_kwp: null, // optional, in kWp, e.g. 7.41; required for the solar forecast
     solarForecastTopic: 'evcc/site/forecast/solar',
     solarForecastJsonKey: 'today.energy'
 };
 
 const API_URL = 'https://www.ortsnetz-auslastung.de/v1/measurements';
-const VERSION = 'mqtt-0.3.0';
+const VERSION = 'mqtt-0.3.1';
+const RETAINED_WINDOW_MS = 30 * 1000;
 
 const values = new Map();
+let connectedAt = 0;
+let firstUploadDone = false;
+
+if (![CONFIG.latitude, CONFIG.longitude].every((value) => Number.isFinite(parseFloat(value)))) {
+    console.error('Ortsnetz-Auslastung: bitte latitude und longitude im CONFIG-Block eintragen');
+    process.exit(1);
+}
 
 function parsePayload(payload, jsonKey = CONFIG.jsonKey) {
     const text = payload.toString().trim();
-    const direct = Number(text);
+    const direct = text === '' ? NaN : Number(text); // an empty payload deletes a topic, it is not 0
 
     if (Number.isFinite(direct)) {
         return direct;
@@ -82,12 +90,25 @@ async function uploadMeasurement() {
         l2_v: l2,
         l3_v: l3,
         integration_version: VERSION,
-        smartmeter_model: CONFIG.smartmeterModel,
-        plant_capacity_kwp: CONFIG.plant_capacity_kwp,
     };
 
+    if (CONFIG.smartmeterModel) {
+        payload.smartmeter_model = CONFIG.smartmeterModel;
+    }
+
+    if (CONFIG.plant_capacity_kwp > 0 && CONFIG.plant_capacity_kwp <= 1000) {
+        payload.plant_capacity_kwp = CONFIG.plant_capacity_kwp;
+    }
+
     if (Number.isFinite(pvForecast) && pvForecast >= 0) {
-        payload.pv_forecast_kwh = pvForecast / 1000; // MQTT publishes Wh; the API expects kWh.
+        const forecastKwh = pvForecast / 1000; // MQTT publishes Wh; the API expects kWh.
+
+        // The API rejects the whole measurement when the forecast exceeds 10 kWh per kWp.
+        if (forecastKwh <= 10 * (payload.plant_capacity_kwp ?? 0)) {
+            payload.pv_forecast_kwh = forecastKwh;
+        } else {
+            console.warn(`Ortsnetz-Auslastung: PV-Prognose ${forecastKwh} kWh passt nicht zu plant_capacity_kwp; nicht übertragen`);
+        }
     }
 
     if (Number.isFinite(frequency) && frequency >= 45 && frequency <= 55) {
@@ -134,30 +155,45 @@ const client = mqtt.connect(CONFIG.brokerUrl, {
 });
 
 client.on('connect', () => {
+    connectedAt = Date.now();
     client.subscribe(topics, (error) => {
         if (error) {
             console.warn(`Ortsnetz-Auslastung: Abonnement fehlgeschlagen: ${error}`);
         }
     });
     console.warn('Ortsnetz-Auslastung: MQTT verbunden');
-    uploadMeasurement(); // Direkt nach der Verbindung eine Messung hochladen
 });
 
 client.on('error', (error) => {
     console.warn(`Ortsnetz-Auslastung: MQTT-Fehler: ${error}`);
 });
 
-client.on('message', (topic, payload) => {
+client.on('message', (topic, payload, packet) => {
+    // After subscribing, the broker sends its stored (retained) values. Their age is unknown, so only a first
+    // forecast is accepted. Later messages are live, even if a broker (e.g. ioBroker) still sets the flag.
+    if (packet.retain && Date.now() - connectedAt < RETAINED_WINDOW_MS
+        && (topic !== CONFIG.solarForecastTopic || values.has(topic))) {
+        console.info(`Ortsnetz-Auslastung: gespeicherter Wert aus ${topic} ignoriert, warte auf neuen Wert`);
+        return;
+    }
+
     const jsonKey = topic === CONFIG.solarForecastTopic ? CONFIG.solarForecastJsonKey : CONFIG.jsonKey;
     const value = parsePayload(payload, jsonKey);
 
     if (Number.isFinite(value)) {
         values.set(topic, { value, receivedAt: Date.now() });
         console.info(`Ortsnetz-Auslastung: Wert aus ${topic} empfangen: ${value}`);
+
+        // Erster Upload, sobald alle Spannungen da sind; das Intervall beginnt dann neu
+        if (!firstUploadDone && [CONFIG.l1Topic, CONFIG.l2Topic, CONFIG.l3Topic].every((name) => currentValue(name) !== null)) {
+            firstUploadDone = true;
+            uploadTimer.refresh();
+            uploadMeasurement();
+        }
     } else {
         console.warn(`Ortsnetz-Auslastung: Wert aus ${topic} nicht lesbar`);
     }
 });
 
 // Alle fünf Minuten
-setInterval(uploadMeasurement, CONFIG.uploadIntervalMs);
+const uploadTimer = setInterval(uploadMeasurement, CONFIG.uploadIntervalMs);
