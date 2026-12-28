@@ -47,7 +47,7 @@ def loader():
 class OrtsnetzInstaller(ExtensionInstaller):
     def __init__(self):
         super(OrtsnetzInstaller, self).__init__(
-            version="0.2",
+            version="0.4",
             name='Ortsnetz-Auslastung',
             description='upload grid voltages and frequency to the Ortsnetz-Auslastung project',
             author="Johanna Karen Roedenbeck",
