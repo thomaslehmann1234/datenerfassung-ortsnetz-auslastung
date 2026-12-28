@@ -144,10 +144,10 @@ Community-Projekt, keine offizielle Integration. Fehler und Wünsche bitte als [
 
 ## ioBroker
 
-Das Script für den JavaScript-Adapter liest drei konfigurierte Spannungsdatenpunkte und optional die Frequenz.
+Das Script für den JavaScript-Adapter liest einen bis drei konfigurierte Spannungsdatenpunkte und optional Frequenz und PV-Prognose.
 
 - Ordner: [`iobroker-ortsnetz-auslastung`](iobroker-ortsnetz-auslastung)
-- Voraussetzung: `ioBroker.javascript` ab Version 7.9
+- Voraussetzung: `ioBroker.javascript` ab Version 7.9.2
 - Anleitung: [ioBroker-README](iobroker-ortsnetz-auslastung/README.md)
 
 Das Script verwendet den eingebauten Helfer `httpPost` und benötigt keine zusätzliche npm-Abhängigkeit.
