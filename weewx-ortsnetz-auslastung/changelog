@@ -8,3 +8,10 @@
 0.3
 * load balancing
 * field `emergency_power_active`
+0.4
+* phases without a valid voltage (e.g. 0 V) are sent as -1 and logged
+* optional values the API would not accept are left out
+* `pv_forecast_kwh` needs `plant_capacity_kwp`
+* `power_factor` with 3 decimals
+* do not send the smartmeter model `replace_me`
+* no retries after HTTP 403 and 422

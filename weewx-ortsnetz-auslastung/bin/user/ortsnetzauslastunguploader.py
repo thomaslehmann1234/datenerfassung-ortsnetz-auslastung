@@ -76,7 +76,7 @@ import weewx.xtypes
 from weeutil.weeutil import TimeSpan
 from weewx.restx import FailedPost
 
-VERSION = "0.3"
+VERSION = "0.4"
 
 import weeutil.logger
 import logging
@@ -88,8 +88,23 @@ def logdbg(msg):
 def loginf(msg):
     log.info(msg)
 
+def logwarn(msg):
+    log.warning(msg)
+
 def logerr(msg):
     log.error(msg)
+
+def in_range(name, value, low, high, digits=1):
+    """ round the value and return it if the API accepts it, else `None`
+
+        One value out of range causes the API to reject the whole measurement.
+    """
+    if value is None: return None
+    value = round(value,digits)
+    # Note: The comparison is `False` for `NaN`, too.
+    if low<=value<=high: return value
+    logwarn('%s not sent, value %s is out of range' % (name,value))
+    return None
 
 class RESTful(weewx.restx.StdRESTful):
 
@@ -223,12 +238,16 @@ class RESTThread(weewx.restx.RESTThread):
         except ValueError:
             # if the value is to be read from the record
             self.battery_capacity = battery_capacity
+        # (API field, observation type, unit, minimum, maximum, digits)
+        big = sys.float_info.max
         self.fields = [
-            ('battery_soc_percent',battery_soc_percent,'percent'),
-            ('grid_power_w',grid_power_w,'watt'),
-            ('power_factor',power_factor,None),
-            ('apparent_power_va',apparent_power_va,'watt'),
-            ('l1_a',l1_a,'amp'),('l2_a',l2_a,'amp'),('l3_a',l3_a,'amp')
+            ('battery_soc_percent',battery_soc_percent,'percent',0,100,1),
+            ('grid_power_w',grid_power_w,'watt',-big,big,1),
+            ('power_factor',power_factor,None,0,1,3),
+            ('apparent_power_va',apparent_power_va,'watt',0,big,1),
+            ('l1_a',l1_a,'amp',0,big,1),
+            ('l2_a',l2_a,'amp',0,big,1),
+            ('l3_a',l3_a,'amp',0,big,1)
         ]
         # measuring device and software version
         self.smartmeter_model = smartmeter_model
@@ -249,6 +268,17 @@ class RESTThread(weewx.restx.RESTThread):
         self.delay_post = self.initial_delay_post + random.random()*60
         return self.server_url
     
+    def get_voltage(self, record, name):
+        """ get a grid voltage in Volt, or -1 if there is no valid reading
+        """
+        volt = None
+        if name in record:
+            volt = weewx.units.convert(weewx.units.as_value_tuple(record,name),'volt')[0]
+        if volt is not None and 0<round(volt,1)<=500:
+            return round(volt,1)
+        logwarn('no valid grid voltage %s: %s, sending -1' % (name,volt))
+        return -1
+
     def get_post_body(self, record):
         """ put the payload together
         
@@ -257,18 +287,15 @@ class RESTThread(weewx.restx.RESTThread):
         # get the payload
         try:
             # get the grid voltages and convert them to Volt
-            l1_v = weewx.units.convert(weewx.units.as_value_tuple(record,self.l1_name),'volt')[0]
-            if l1_v is None: l1_v = -1
+            l1_v = self.get_voltage(record,self.l1_name)
             grid_ok = l1_v>0.0
             if self.l2_name and self.l2_name.lower()!='none':
-                l2_v = weewx.units.convert(weewx.units.as_value_tuple(record,self.l2_name),'volt')[0]
-                if l2_v is None: l2_v = -1
+                l2_v = self.get_voltage(record,self.l2_name)
                 grid_ok = grid_ok and l2_v>0.0
             else:
                 l2_v = -1
             if self.l3_name and self.l3_name.lower()!='none':
-                l3_v = weewx.units.convert(weewx.units.as_value_tuple(record,self.l3_name),'volt')[0]
-                if l3_v is None: l3_v = -1
+                l3_v = self.get_voltage(record,self.l3_name)
                 grid_ok = grid_ok and l3_v>0.0
             else:
                 l3_v = -1
@@ -277,16 +304,18 @@ class RESTThread(weewx.restx.RESTThread):
                 'observed_at':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(record['dateTime'])),
                 'latitude': self.latitude,
                 'longitude': self.longitude,
-                'l1_v': round(l1_v,1),
-                'l2_v': round(l2_v,1),
-                'l3_v': round(l3_v,1),
+                'l1_v': l1_v,
+                'l2_v': l2_v,
+                'l3_v': l3_v,
             }
             # grid frequency (optional)
             if self.freq_name and self.freq_name.lower()!='none' and self.freq_name in record and grid_ok:
                 freq = weewx.units.convert(weewx.units.as_value_tuple(record,self.freq_name),'hertz')[0]
+                freq = in_range('grid_frequency_hz',freq,45,55,3)
                 if freq is not None:
-                    body['grid_frequency_hz'] = round(freq,3)
+                    body['grid_frequency_hz'] = freq
             # installed PV power (optional)
+            kwp = None
             if self.plant_capacity:
                 if isinstance(self.plant_capacity,float):
                     # if the value is provided in the configuration
@@ -294,10 +323,9 @@ class RESTThread(weewx.restx.RESTThread):
                 elif self.plant_capacity.lower()!='none' and self.plant_capacity in record:
                     # if the value is to be read from the record
                     kwp = weewx.units.convert(weewx.units.as_value_tuple(record,self.plant_capacity),'kilowatt')[0]
-                else:
-                    kwp = None
+                kwp = in_range('plant_capacity_kwp',kwp,0.1,1000)
                 if kwp is not None:
-                    body['plant_capacity_kwp'] = round(kwp,1)
+                    body['plant_capacity_kwp'] = kwp
             # installed battery capacity (optional)
             if self.battery_capacity:
                 if isinstance(self.battery_capacity,float):
@@ -308,13 +336,19 @@ class RESTThread(weewx.restx.RESTThread):
                     bat = weewx.units.convert(weewx.units.as_value_tuple(record,self.battery_capacity),'kilowatt_hour')[0]
                 else:
                     bat = None
+                bat = in_range('battery_capacity',bat,0,150)
                 if bat is not None:
-                    body['battery_capacity'] = round(bat,1)
-            # forecast (optional)
+                    body['battery_capacity'] = bat
+            # forecast (optional, needs the installed PV power)
             if self.forecast_name and self.forecast_name.lower()!='none' and self.forecast_name in record:
                 kwh = weewx.units.convert(weewx.units.as_value_tuple(record,self.forecast_name),'kilowatt_hour')[0]
-                if kwh is not None:
-                    body['pv_forecast_kwh'] = round(kwh,1)
+                if kwp is None:
+                    logwarn('pv_forecast_kwh not sent, plant_capacity_kwp is unknown')
+                else:
+                    # The API accepts at most 10 kWh per kWp.
+                    kwh = in_range('pv_forecast_kwh',kwh,0,10*kwp)
+                    if kwh is not None:
+                        body['pv_forecast_kwh'] = kwh
             # emergency_power_active
             # Note: It is important to provide a boolean value here, while
             #       the reading in `record` may be boolean or float.
@@ -323,7 +357,7 @@ class RESTThread(weewx.restx.RESTThread):
                 if island is not None and island==island:
                     body['emergency_power_active'] = True if island else False
             # measuring device
-            if self.smartmeter_model:
+            if self.smartmeter_model and self.smartmeter_model!='replace_me':
                 body['smartmeter_model'] = self.smartmeter_model
             # software that collects and posts data
             if self.integration_version:
@@ -335,11 +369,17 @@ class RESTThread(weewx.restx.RESTThread):
                         x = weewx.units.convert(weewx.units.as_value_tuple(record,field[1]),field[2])[0]
                     else:
                         x = record[field[1]]
+                    x = in_range(field[0],x,*field[3:])
                     if x is not None:
-                        if isinstance(x,float): x = round(x,1)
                         body[field[0]] = x
+            # The API does not accept a power factor without apparent power.
+            if body.get('apparent_power_va')==0:
+                body.pop('power_factor',None)
         except (LookupError, AttributeError, ArithmeticError, ValueError, TypeError) as e:
             raise weewx.restx.FailedPost('invalid data %s' % e)
+        # Without any voltage the API accepts the emergency power state, only.
+        if max(l1_v,l2_v,l3_v)<0 and 'emergency_power_active' not in body:
+            raise weewx.restx.FailedPost('no valid grid voltage')
         # convert to JSON
         try:
             body = json.dumps(body, indent=4)
@@ -351,6 +391,16 @@ class RESTThread(weewx.restx.RESTThread):
             loginf(body)
         # return data and MIME type
         return body, 'application/json'
+
+    def handle_exception(self, e, count):
+        """ Process exception from the upload
+
+            403 (location blocked) and 422 (invalid data) are final. The same
+            data would be rejected again, so do not retry.
+        """
+        if getattr(e,'code',None) in (403,422):
+            raise FailedPost(str(e))
+        super(RESTThread, self).handle_exception(e, count)
 
     def check_response(self, response):
         """ Process response in case of success

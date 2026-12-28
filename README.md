@@ -75,7 +75,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 
 ## Shelly Pro 3EM und Pro EM50
 
-Skripte für Shelly Pro 3EM, Pro 3EM-400 und Pro EM50. Sie senden alle fünf Minuten, das Skript für den Pro 3EM erstmals fünf Minuten nach dem Start. Der einphasige Pro EM50 kennzeichnet nicht vorhandene L2/L3-Phasen mit `-1`; die API akzeptiert diese Werte.
+Die Skripte für Shelly Pro 3EM und Pro 3EM-400 sammeln nach dem Start fünf Minuten lang Messwerte, bevor sie erstmals senden. Das Skript für den Pro EM50 sendet direkt nach dem Start. Danach senden alle drei Varianten alle fünf Minuten. Der einphasige Pro EM50 kennzeichnet nicht gemessene Phasen L2 und L3 mit `-1`.
 
 - Ordner: [`shelly-ortsnetz-auslastung`](shelly-ortsnetz-auslastung)
 - Voraussetzungen: unterstütztes Shelly-Gerät, Shelly Scripting, NTP und Internetzugang
@@ -147,10 +147,10 @@ Community-Projekt, keine offizielle Integration. Fehler und Wünsche bitte als [
 
 ## ioBroker
 
-Das Script für den JavaScript-Adapter liest drei konfigurierte Spannungsdatenpunkte und optional die Frequenz.
+Das Script für den JavaScript-Adapter liest einen bis drei konfigurierte Spannungsdatenpunkte und optional Frequenz und PV-Prognose.
 
 - Ordner: [`iobroker-ortsnetz-auslastung`](iobroker-ortsnetz-auslastung)
-- Voraussetzung: `ioBroker.javascript` ab Version 7.9
+- Voraussetzung: `ioBroker.javascript` ab Version 7.9.2
 - Anleitung: [ioBroker-README](iobroker-ortsnetz-auslastung/README.md)
 
 Das Script verwendet den eingebauten Helfer `httpPost` und benötigt keine zusätzliche npm-Abhängigkeit.

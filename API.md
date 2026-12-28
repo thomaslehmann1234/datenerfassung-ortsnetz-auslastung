@@ -128,12 +128,17 @@ Werte. Alle Zahlen müssen endlich sein, also weder `NaN` noch Unendlich.
 | `power_factor` | Zahl | 0 bis 1 | Betrag des Leistungsfaktors am Hausanschluss: `abs(P) / S`; bei `S = 0` weglassen |
 | `apparent_power_va` | Zahl | VA, mindestens 0 | Gesamte Scheinleistung am Hausanschluss |
 | `l1_a`, `l2_a`, `l3_a` | Zahl | A, mindestens 0 oder `-1` | Effektivwert der Stromstärke der jeweiligen Phase; keine Leistung |
+| `l1_a_min`, `l1_a_max`, `l1_a_avg` | Zahl | A, mindestens 0 oder `-1` | Minimum, Maximum und arithmetischer Mittelwert der Strom-Effektivwerte an L1 |
+| `l2_a_min`, `l2_a_max`, `l2_a_avg` | Zahl | A, mindestens 0 oder `-1` | Entsprechende Stromkennzahlen an L2 |
+| `l3_a_min`, `l3_a_max`, `l3_a_avg` | Zahl | A, mindestens 0 oder `-1` | Entsprechende Stromkennzahlen an L3 |
 
 `min`, `max` und `avg` werden vom Client über dasselbe Übertragungsintervall
 gebildet, üblicherweise fünf Minuten. Es werden keine zusätzlichen Intervallgrenzen
 übermittelt. Die vorhandenen Werte müssen untereinander `min <= avg <= max`
 erfüllen; das wird auch geprüft, wenn nur zwei dieser Werte vorhanden sind.
-`-1` und `null` werden dabei als fehlend ignoriert.
+`-1` und `null` werden dabei als fehlend ignoriert. Für Stromwerte ist
+`0` A gültig. Die Stromkennzahlen sind auch ohne `l1_a`, `l2_a` oder
+`l3_a` zulässig. Bestehende Clients können alle neuen Felder weglassen.
 
 Bei einer einphasigen Messung darf jede der drei Phasen die gemessene sein;
 die anderen Pflichtfelder `l1_v`, `l2_v`, `l3_v` erhalten `-1`.
@@ -216,6 +221,9 @@ Beispiel zusätzlicher Felder (Auszug, kein vollständiger Request):
   "l1_v_min": 228.4,
   "l1_v_max": 232.1,
   "l1_v_avg": 230.2,
+  "l1_a_min": 0.4,
+  "l1_a_max": 8.2,
+  "l1_a_avg": 3.1,
   "grid_frequency_hz_min": 49.98,
   "grid_frequency_hz_max": 50.03,
   "grid_frequency_hz_avg": 50.01,

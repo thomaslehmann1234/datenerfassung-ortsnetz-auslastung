@@ -38,14 +38,14 @@ function device(options = {}) {
   };
 }
 
-test('one upload per 300 seconds, version 0.1.3, ten-second HTTP timeout', () => {
+test('one upload per 300 seconds, version 0.1.4, ten-second HTTP timeout', () => {
   const d = device();
   assert.equal(d.timers[0].interval, 15000);
   d.tick(19);
   assert.equal(d.requests.length, 0);
   d.tick();
   assert.equal(d.requests.length, 1);
-  assert.equal(d.requests[0].payload.integration_version, 'shelly-0.1.3');
+  assert.equal(d.requests[0].payload.integration_version, 'shelly-0.1.4');
   assert.equal(d.requests[0].params.timeout, 10);
   d.tick(20);
   assert.equal(d.requests.length, 2);
@@ -170,6 +170,21 @@ test('optional capacities default to omitted and accept numeric 0 kWh battery', 
   d.tick(20);
   assert.equal(d.requests[1].payload.battery_capacity, 0);
   assert.equal(d.requests[1].payload.plant_capacity_kwp, 10);
+});
+
+test('currents and power are sent by default and only omitted with sendPower: false', () => {
+  const power = { l1_a: 1, l2_a: 2, l3_a: 3, grid_power_w: -123, apparent_power_va: 150 };
+  const d = device();
+  d.tick(20);
+  d.configure('CONFIG.sendPower = undefined'); // CONFIG block of an older version
+  d.tick(20);
+  d.configure('CONFIG.sendPower = false');
+  d.tick(20);
+  const [sent, older, omitted] = d.requests.map(({ payload }) => ({ ...payload, observed_at: null }));
+  for (const key of Object.keys(power)) assert.equal(sent[key], power[key]);
+  assert.deepEqual(older, sent);
+  assert.deepEqual({ ...omitted, ...power }, sent);
+  for (const key of Object.keys(power)) assert.equal(key in omitted, false);
 });
 
 test('unconfigured coordinates do not start the timer', () => {
