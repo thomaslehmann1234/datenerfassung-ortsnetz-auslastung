@@ -74,7 +74,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 
 ## Shelly Pro 3EM und Pro EM50
 
-Skripte für Shelly Pro 3EM, Pro 3EM-400 und Pro EM50. Sie senden sofort nach dem Start und danach alle fünf Minuten. Der einphasige Pro EM50 kennzeichnet nicht vorhandene L2/L3-Phasen mit `-1`; die API akzeptiert diese Werte.
+Die Skripte für Shelly Pro 3EM und Pro 3EM-400 sammeln nach dem Start fünf Minuten lang Messwerte, bevor sie erstmals senden. Das Skript für den Pro EM50 sendet direkt nach dem Start. Danach senden alle drei Varianten alle fünf Minuten. Der einphasige Pro EM50 kennzeichnet nicht gemessene Phasen L2 und L3 mit `-1`.
 
 - Ordner: [`shelly-ortsnetz-auslastung`](shelly-ortsnetz-auslastung)
 - Voraussetzungen: unterstütztes Shelly-Gerät, Shelly Scripting, NTP und Internetzugang
