@@ -27,7 +27,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 - [Fronius](#fronius)
 - [GoodWe](#goodwe)
 - [AlphaESS](#alphaess)
-- [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgerate)
+- [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgeräte)
 - [USV mit NUT](#usv-mit-nut)
 - [WeeWX](#weewx)
 - [smartWB Wallbox](#smartwb-wallbox)
@@ -56,6 +56,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | [evcc](#evcc) | Shelly Gen2/3 oder Modbus TCP | Python / cron | HTTPS | evcc-Installationen mit direktem Zählerzugriff |
 | [Victron GX](#victron-gx) | VE.Bus oder Netzzähler über D-Bus | Python / Venus OS | HTTPS | Victron GX-Geräte |
 | [Victron GX Node-RED](#victron-gx-node-red) | VE.Bus oder Netzzähler über Victron-Nodes | Node-RED / Venus OS Large | HTTPS | Victron GX-Geräte mit Node-RED |
+| [Victron GX Extern](#victron-gx-extern) | MQTT-Broker des Cerbo GX | PHP / systemd | HTTPS | Victron GX-Geräte, wenn das Script nicht auf dem GX laufen soll |
 | [Carlo Gavazzi EM24 (Community)](#carlo-gavazzi-em24-community) | EM24 über mbmd / MQTT | Python / Linux / systemd | HTTPS | EM24-Installationen mit mbmd und MQTT |
 | [Volkszähler](#volkszähler) | Volkszähler-Middleware | Python / cron | HTTPS | Smart Meter mit Volkszähler |
 | [KOSTAL KSEM](#kostal-ksem) | KOSTAL Smart Energy Meter | Node-RED / Modbus | HTTPS | KSEM mit Node-RED |
@@ -64,7 +65,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | [Fronius](#fronius) | Fronius Smart Meter über die Solar API | Python / cron | HTTPS | Fronius-Wechselrichter mit Smart Meter |
 | [GoodWe](#goodwe) | GoodWe Smart Meter über Modbus TCP | Python / cron | HTTPS | GoodWe-Hybridwechselrichter (ET-Plattform) mit Smart Meter |
 | [AlphaESS](#alphaess) | Netzzähler über AlphaESS-Modbus TCP oder vorhandene HA-Sensoren | Python / cron oder Home Assistant / HACS | HTTPS | AlphaESS mit verfügbaren Netzzähler-Spannungen; experimenteller Modbus-Adapter |
-| [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgerate) | REST-API des Messgeräts | Node.js / Docker | HTTPS | Siemens PAC 4200/4220 und ähnliche Energiemessgeräte |
+| [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgeräte) | REST-API des Messgeräts | Node.js / Docker | HTTPS | Siemens PAC 4200/4220 und ähnliche Energiemessgeräte |
 | [USV mit NUT](#usv-mit-nut) | USV-Eingangsspannung über NUT | Shell / cron | HTTPS | NUT-kompatible einphasige USVs |
 | [WeeWX](#weewx) | Vorhandene Sensoren | Python / systemd | HTTPS | WeeWX mit Zusatzmodul
 | [smartWB Wallbox](#smartwb-wallbox) | HTTP-API der Wallbox (Spannungen L1–L3) | Python / cron / systemd-Timer | HTTPS | smartWB / EVSE-WiFi 2.0 mit Stromzähler |
@@ -79,6 +80,7 @@ Die Skripte für Shelly Pro 3EM und Pro 3EM-400 sammeln nach dem Start fünf Min
 - Ordner: [`shelly-ortsnetz-auslastung`](shelly-ortsnetz-auslastung)
 - Voraussetzungen: unterstütztes Shelly-Gerät, Shelly Scripting, NTP und Internetzugang
 - Skripte: [`pro-3EM-ortsnetz-auslastung.js`](shelly-ortsnetz-auslastung/pro-3EM-ortsnetz-auslastung.js) und [`pro-EM50-ortsnetz-auslastung.js`](shelly-ortsnetz-auslastung/pro-EM50-ortsnetz-auslastung.js)
+- Weitere einphasige Geräte: [`PMmini-ortznetz-auslastung.js`](shelly-ortsnetz-auslastung/PMmini-ortznetz-auslastung.js) (PM Mini), [`plugs-gen3-ortsnetz-auslastung.js`](shelly-ortsnetz-auslastung/plugs-gen3-ortsnetz-auslastung.js) (Plug S) und [Shelly 1PM Mini Gen3](shelly-1pm-mini-gen3-ortsnetz-auslastung/README.md)
 - Anleitung: [Shelly-README](shelly-ortsnetz-auslastung/README.md)
 
 Vor dem Aktivieren Breitengrad und Längengrad konfigurieren.
@@ -129,6 +131,7 @@ Die HACS-Integration überträgt drei ausgewählte Spannungssensoren sowie optio
 
 - Repository: [ha_ortsnetz_auslastung](https://github.com/thomaslehmann1234/ha_ortsnetz_auslastung)
 - Voraussetzungen: Home Assistant und HACS
+- Ohne HACS: [Automation mit Bordmitteln (YAML)](ha-ortsnetz-auslastung/readme.md)
 
 ## ioBroker-Adapter (Community)
 
@@ -157,7 +160,7 @@ Das Script verwendet den eingebauten Helfer `httpPost` und benötigt keine zusä
 Das Script für den ioBroker-JavaScript-Adapter liest die Phasenspannungen L1–L3 eines EcoFlow Smart Meters aus dem Adapter `ecoflow-mqtt` und sendet zusätzlich Minimum, Maximum und Mittelwert über das 5-Minuten-Intervall. Außerdem wird die Netzleistung am Hausanschluss übertragen (abschaltbar).
 
 - Ordner: [`ecoflow-ortsnetz-auslastung`](ecoflow-ortsnetz-auslastung)
-- Voraussetzungen: `ioBroker.javascript` ab Version 7.9 und [ioBroker.ecoflow-mqtt](https://github.com/foxthefox/ioBroker.ecoflow-mqtt) mit eingerichtetem Smart Meter
+- Voraussetzungen: `ioBroker.javascript` ab Version 7.9.2 und [ioBroker.ecoflow-mqtt](https://github.com/foxthefox/ioBroker.ecoflow-mqtt) mit eingerichtetem Smart Meter
 - Anleitung: [EcoFlow-README](ecoflow-ortsnetz-auslastung/README.md)
 
 ## FHEM
@@ -181,7 +184,7 @@ Die Konfiguration erfolgt im `CONFIG`-Block des Scripts. Unterstützt werden num
 
 ## evcc
 
-Die evcc-Integration nutzt die gleiche direkte Messquelle wie evcc: Shelly Gen2/3 EM per RPC oder einen Modbus-TCP-Zähler. Das Python-Script wird von evcc alle fünf Minuten gestartet und überträgt L1 bis L3 sowie optional Frequenz, PV-Daten und Zähler-Modell.
+Die evcc-Integration nutzt die gleiche direkte Messquelle wie evcc: Shelly Gen2/3 EM per RPC oder einen Modbus-TCP-Zähler. Das Python-Script wird alle fünf Minuten per cron oder systemd-Timer gestartet und überträgt L1 bis L3 sowie optional Frequenz, PV-Daten und Zähler-Modell.
 
 - Ordner: [`evcc-ortsnetz-auslastung`](evcc-ortsnetz-auslastung)
 - Script: [`ortsnetz_evcc.py`](evcc-ortsnetz-auslastung/ortsnetz_evcc.py)
@@ -243,9 +246,10 @@ Die KSEM-Integration ist ein importierbarer Node-RED-Flow. Sie liest L1, L2, L3 
 
 - Ordner: [`kesm-ortsnetz-auslastung`](kesm-ortsnetz-auslastung)
 - Flow: [`kesm.js`](kesm-ortsnetz-auslastung/kesm.js)
+- Variante, die alle Register in einer Abfrage liest: [`kesm-read-flexible.json`](kesm-ortsnetz-auslastung/kesm-read-flexible.json)
 - Voraussetzungen: Node-RED mit Modbus- und buffer-parser-Nodes sowie Modbus-Zugriff auf den KSEM
 
-Vor der Bereitstellung Modbus-Server und Beispielkoordinaten in der Payload-Funktion anpassen. Der mitgelieferte Flow liest und sendet alle fünf Minuten.
+Vor der Bereitstellung den Modbus-Server anpassen und die eigenen Koordinaten in der Payload-Funktion eintragen. Die mitgelieferten Flows lesen und senden alle fünf Minuten.
 
 ## openHAB
 
@@ -374,7 +378,7 @@ Details stehen in der [README des Moduls](https://github.com/OpenEMS/openems/blo
 
 - Übertragungsintervall: integrationsabhängig, die meisten Skripte verwenden fünf Minuten
 - Pflichtfelder: Zeitstempel, Standort und Spannungswerte; einphasige Messungen verwenden für nicht vorhandene L2/L3-Phasen `-1`
-- Optionale Felder: Netzfrequenz, PV-Leistung, PV-Prognose, Zählermodell und Kennung der Integration
+- Optionale Felder: Netzfrequenz, Minimum, Maximum und Mittelwert, Ströme, Netzleistung, Ladezustand und Kapazität des Speichers, PV-Leistung, PV-Prognose, Zählermodell und Kennung der Integration; welche davon gesendet werden, hängt von der Integration ab
 - Keine Übertragung von Zählernummern, Gerätekennungen, Energiezählern oder IP-Adressen
 
 ## API
@@ -391,3 +395,8 @@ Bei erfolgreicher Annahme liefert der Service `202 Accepted`.
 ## Koordinaten
 
 Koordinaten lassen sich über [OpenStreetMap](https://www.openstreetmap.org/) bestimmen: Ort suchen, mit der rechten Maustaste auf die Karte klicken und **„Abfrage starten“** auswählen.
+
+- Die Koordinaten (auf fünf Nachkommastellen) kennzeichnen den Messpunkt. Werden sie geändert, entsteht ein neuer Messpunkt ohne den bisherigen Verlauf.
+- Pro Messpunkt nur eine Datenerfassung betreiben. Zwei Messstellen mit denselben Koordinaten landen im selben Messpunkt, deshalb nicht zu grob runden.
+- Die öffentliche Karte zeigt den Standort auf etwa 100 Meter gerundet. Wer den genauen Ort nicht übertragen möchte, trägt einen leicht versetzten Punkt ein.
+- Kommen mehr als 72 Stunden lang keine Messwerte an, wird der Messpunkt mit seinem Verlauf gelöscht ([Methodik](https://www.ortsnetz-auslastung.de/methodik)). Mit der nächsten Messung entsteht er neu.
