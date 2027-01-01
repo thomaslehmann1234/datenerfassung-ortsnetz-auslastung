@@ -16,6 +16,7 @@ import difflib
 import json
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCHEMA_DATEI = Path(__file__).resolve().parent.parent / "schema" / "measurement.schema.json"
@@ -63,7 +64,21 @@ def gueltig(wert, regel):
     return False
 
 
-def pruefe(messung):
+def zeitstempelfehler(wert, jetzt):
+    # Python 3.8 benötigt drei oder sechs Nachkommastellen und einen Offset mit Doppelpunkt.
+    iso = wert.replace("Z", "+00:00").replace(",", ".")
+    iso = re.sub(r"\.([0-9]+)(?=[+-])", lambda teil: "." + teil[1][:6].ljust(6, "0"), iso)
+    iso = re.sub(r"([+-][0-9]{2})([0-9]{2})?$", lambda teil: teil[1] + ":" + (teil[2] or "00"), iso)
+    try:
+        messzeit = datetime.fromisoformat(iso).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return "observed_at: Ungültiges Datum oder ungültige Zeitzone."
+    if messzeit > jetzt + timedelta(minutes=15):
+        return "observed_at: Darf höchstens 15 Minuten in der Zukunft liegen."
+    return None
+
+
+def pruefe(messung, *, jetzt=None):
     """Liefert zwei Listen mit Texten: Fehler und Warnungen."""
     if not isinstance(messung, dict):
         return ["Erwartet wird ein JSON-Objekt mit genau einer Messung."], []
@@ -82,10 +97,15 @@ def pruefe(messung):
         elif wert is not None:
             werte[feld] = wert
 
+    if "observed_at" in werte:
+        zeitfehler = zeitstempelfehler(werte["observed_at"], jetzt or datetime.now(timezone.utc))
+        if zeitfehler:
+            fehler.append(zeitfehler)
+
     if [werte.get(f"l{n}_v") for n in (1, 2, 3)] == [-1, -1, -1] and "emergency_power_active" not in werte:
         fehler.append("l1_v, l2_v, l3_v: Mindestens eine Phase muss gemessen sein.")
 
-    for feld in ("l1_v", "l2_v", "l3_v", "grid_frequency_hz"):
+    for feld in ("l1_v", "l2_v", "l3_v", "grid_frequency_hz", "l1_a", "l2_a", "l3_a"):
         folge = [werte[name] for name in (f"{feld}_min", f"{feld}_avg", f"{feld}_max") if werte.get(name, -1) != -1]
         if folge != sorted(folge):
             fehler.append(f"{feld}: Es muss _min <= _avg <= _max gelten.")
@@ -99,7 +119,7 @@ def pruefe(messung):
                              "Sonst plant_capacity_kwp mitsenden.")
         elif messung["plant_capacity_kwp"] is None:
             fehler.append("pv_forecast_kwh: Nicht zusammen mit plant_capacity_kwp = null erlaubt.")
-        elif werte["pv_forecast_kwh"] > round(10 * werte.get("plant_capacity_kwp", UNENDLICH), 6):
+        elif "plant_capacity_kwp" in werte and werte["pv_forecast_kwh"] / werte["plant_capacity_kwp"] > 10:
             fehler.append("pv_forecast_kwh: Höchstens 10 kWh je kWp (plant_capacity_kwp) erlaubt.")
     return fehler, warnungen
 

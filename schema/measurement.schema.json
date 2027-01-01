@@ -7,7 +7,7 @@
   "properties": {
     "observed_at": {
       "type": "string",
-      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.,][0-9]+)?)?(Z|[+-][0-9]{2}(:?[0-9]{2})?)$",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.,][0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3])(?::?[0-5][0-9])?)$",
       "description": "ISO-8601-Zeitstempel mit Zeitzone, z. B. 2026-09-15T08:00:00Z"
     },
     "latitude": { "type": "number", "minimum": -90, "maximum": 90, "description": "Breitengrad, Zahl von -90 bis 90" },
@@ -27,6 +27,15 @@
     "l1_a": { "$ref": "#/$defs/strom" },
     "l2_a": { "$ref": "#/$defs/strom" },
     "l3_a": { "$ref": "#/$defs/strom" },
+    "l1_a_min": { "$ref": "#/$defs/strom" },
+    "l1_a_max": { "$ref": "#/$defs/strom" },
+    "l1_a_avg": { "$ref": "#/$defs/strom" },
+    "l2_a_min": { "$ref": "#/$defs/strom" },
+    "l2_a_max": { "$ref": "#/$defs/strom" },
+    "l2_a_avg": { "$ref": "#/$defs/strom" },
+    "l3_a_min": { "$ref": "#/$defs/strom" },
+    "l3_a_max": { "$ref": "#/$defs/strom" },
+    "l3_a_avg": { "$ref": "#/$defs/strom" },
     "grid_frequency_hz": { "$ref": "#/$defs/frequenz" },
     "grid_frequency_hz_min": { "$ref": "#/$defs/frequenz" },
     "grid_frequency_hz_max": { "$ref": "#/$defs/frequenz" },

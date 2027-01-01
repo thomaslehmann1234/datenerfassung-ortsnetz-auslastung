@@ -51,6 +51,7 @@ die Darstellung sofort.
 Eine Messung lässt sich vor dem ersten Senden offline prüfen, auch auf unbekannte Feldnamen:
 `python3 tools/check_payload.py messung.json`. Die Feldregeln stehen maschinenlesbar in
 [`schema/measurement.schema.json`](schema/measurement.schema.json).
+Bei der Offline-Prüfung dient die lokale Uhr als Referenz für die API-Grenze von höchstens 15 Minuten in der Zukunft.
 
 ## Responses
 
