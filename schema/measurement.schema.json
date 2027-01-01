@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Request-Felder von POST /v1/measurements",
+  "$comment": "Feldregeln aus API.md. Regeln über mehrere Felder prüft tools/check_payload.py. Unbekannte Felder ignoriert die API, sie sind hier deshalb nicht verboten.",
+  "type": "object",
+  "required": ["observed_at", "latitude", "longitude", "l1_v", "l2_v", "l3_v"],
+  "properties": {
+    "observed_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.,][0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3])(?::?[0-5][0-9])?)$",
+      "description": "ISO-8601-Zeitstempel mit Zeitzone, z. B. 2026-09-15T08:00:00Z"
+    },
+    "latitude": { "type": "number", "minimum": -90, "maximum": 90, "description": "Breitengrad, Zahl von -90 bis 90" },
+    "longitude": { "type": "number", "minimum": -180, "maximum": 180, "description": "Längengrad, Zahl von -180 bis 180" },
+    "l1_v": { "$ref": "#/$defs/spannung" },
+    "l2_v": { "$ref": "#/$defs/spannung" },
+    "l3_v": { "$ref": "#/$defs/spannung" },
+    "l1_v_min": { "$ref": "#/$defs/spannung_optional" },
+    "l1_v_max": { "$ref": "#/$defs/spannung_optional" },
+    "l1_v_avg": { "$ref": "#/$defs/spannung_optional" },
+    "l2_v_min": { "$ref": "#/$defs/spannung_optional" },
+    "l2_v_max": { "$ref": "#/$defs/spannung_optional" },
+    "l2_v_avg": { "$ref": "#/$defs/spannung_optional" },
+    "l3_v_min": { "$ref": "#/$defs/spannung_optional" },
+    "l3_v_max": { "$ref": "#/$defs/spannung_optional" },
+    "l3_v_avg": { "$ref": "#/$defs/spannung_optional" },
+    "l1_a": { "$ref": "#/$defs/strom" },
+    "l2_a": { "$ref": "#/$defs/strom" },
+    "l3_a": { "$ref": "#/$defs/strom" },
+    "l1_a_min": { "$ref": "#/$defs/strom" },
+    "l1_a_max": { "$ref": "#/$defs/strom" },
+    "l1_a_avg": { "$ref": "#/$defs/strom" },
+    "l2_a_min": { "$ref": "#/$defs/strom" },
+    "l2_a_max": { "$ref": "#/$defs/strom" },
+    "l2_a_avg": { "$ref": "#/$defs/strom" },
+    "l3_a_min": { "$ref": "#/$defs/strom" },
+    "l3_a_max": { "$ref": "#/$defs/strom" },
+    "l3_a_avg": { "$ref": "#/$defs/strom" },
+    "grid_frequency_hz": { "$ref": "#/$defs/frequenz" },
+    "grid_frequency_hz_min": { "$ref": "#/$defs/frequenz" },
+    "grid_frequency_hz_max": { "$ref": "#/$defs/frequenz" },
+    "grid_frequency_hz_avg": { "$ref": "#/$defs/frequenz" },
+    "grid_power_w": { "type": ["number", "null"], "description": "Wirkleistung am Hausanschluss in W, Zahl, Bezug positiv, Einspeisung negativ" },
+    "apparent_power_va": { "type": ["number", "null"], "minimum": 0, "description": "Scheinleistung am Hausanschluss in VA, Zahl ab 0" },
+    "power_factor": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "Betrag des Leistungsfaktors, Zahl von 0 bis 1" },
+    "battery_soc_percent": { "type": ["number", "null"], "minimum": 0, "maximum": 100, "description": "Ladezustand in %, Zahl von 0 bis 100" },
+    "battery_capacity": { "type": ["number", "null"], "minimum": 0, "maximum": 150, "description": "Nutzbare Speicherkapazität in kWh, Zahl von 0 bis 150" },
+    "plant_capacity_kwp": { "type": ["number", "null"], "exclusiveMinimum": 0, "maximum": 1000, "description": "Installierte PV-Leistung in kWp, Zahl größer 0 bis 1000" },
+    "pv_forecast_kwh": { "type": ["number", "null"], "minimum": 0, "maximum": 100000, "description": "Heutige PV-Gesamtprognose in kWh, Zahl von 0 bis 100000" },
+    "smartmeter_model": { "type": ["string", "null"], "maxLength": 120, "description": "Messgerät, Text mit höchstens 120 Zeichen" },
+    "integration_version": { "type": ["string", "null"], "maxLength": 32, "description": "Kennung der Integration, Text mit höchstens 32 Zeichen" },
+    "emergency_power_active": { "type": ["boolean", "null"], "description": "Notstrom aktiv, true, false oder null ohne Anführungszeichen" },
+    "publish_energy_data": { "type": ["boolean", "null"], "description": "Freigabe der Energiedaten, true, false oder null ohne Anführungszeichen" }
+  },
+  "$defs": {
+    "spannung": {
+      "description": "Spannung in V, Zahl größer 0 bis 500, oder -1 für nicht gemessen",
+      "anyOf": [{ "const": -1 }, { "type": "number", "exclusiveMinimum": 0, "maximum": 500 }]
+    },
+    "spannung_optional": {
+      "description": "Spannung in V, Zahl größer 0 bis 500, oder -1 für nicht gemessen",
+      "anyOf": [{ "$ref": "#/$defs/spannung" }, { "type": "null" }]
+    },
+    "strom": {
+      "description": "Stromstärke in A, Zahl ab 0, oder -1 für nicht gemessen",
+      "anyOf": [{ "const": -1 }, { "type": ["number", "null"], "minimum": 0 }]
+    },
+    "frequenz": {
+      "description": "Netzfrequenz in Hz, Zahl von 45 bis 55, unbekannte Werte weglassen",
+      "type": ["number", "null"],
+      "minimum": 45,
+      "maximum": 55
+    }
+  }
+}
