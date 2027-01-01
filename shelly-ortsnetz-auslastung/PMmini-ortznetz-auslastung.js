@@ -7,7 +7,7 @@
 // Autor: Thomas Lehmann / Juergen Gensicke
 // Anpassung für Shelly Plus PM Mini (Gen2), PM Mini & Plug PM (Gen3): DancerVLT69
 // https://github.com/thomaslehmann1234/datenerfassung-ortsnetz-auslastung
-// VERSION = "0.0.2" vom 30.10.26
+// VERSION = "0.0.3" vom 27.12.26
 // IP: 192.168.x.y
 
 // for Debug:
@@ -15,13 +15,13 @@ const log_c = 0; // log_c = 1 heisst, es werden Infos in die Konsole ausgegeben.
 
 let CONFIG = {
   apiUrl: "https://www.ortsnetz-auslastung.de/v1/measurements",
-  latitude: 0, // hier eigene Latitude eintragen
-  longitude: 0, // hier eigene Longitude eintragen
+  latitude: null, // hier eigene Latitude eintragen
+  longitude: null, // hier eigene Longitude eintragen
   smartmeterModel: "Shelly PM Mini",
   intervalMs: 300000
 };
 
-let VERSION = "0.0.2";
+let VERSION = "0.0.3";
 
 function validVoltage(value) {
   return typeof value === "number" && value >= 150 && value <= 300;
@@ -90,5 +90,10 @@ function sendMeasurement() {
 	};
 }
 
-sendMeasurement();
-Timer.set(CONFIG.intervalMs, true, sendMeasurement);
+if (typeof CONFIG.latitude !== "number" || !(CONFIG.latitude >= -90 && CONFIG.latitude <= 90) ||
+    typeof CONFIG.longitude !== "number" || !(CONFIG.longitude >= -180 && CONFIG.longitude <= 180)) {
+  console.log("Ortsnetz: configure numeric latitude (-90 to 90) and longitude (-180 to 180)");
+} else {
+  sendMeasurement();
+  Timer.set(CONFIG.intervalMs, true, sendMeasurement);
+}

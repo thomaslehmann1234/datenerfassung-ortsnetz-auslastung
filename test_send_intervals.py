@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -51,7 +52,8 @@ class SendIntervalTests(unittest.TestCase):
             for name, script in {
                 "upsc": 'case "$2" in input.voltage) echo 230;; ups.status) echo OL;; esac',
                 "sleep": 'echo "sleep:$1" >> "$TRACE"',
-                "curl": 'echo curl >> "$TRACE"; printf 202',
+                "curl": 'echo curl >> "$TRACE"; while [ "$#" -gt 0 ]; do '
+                        'if [ "$1" = -d ]; then printf "%s" "$2" > "$BODY"; fi; shift; done; printf 202',
             }.items():
                 stub = root / name
                 stub.write_text(f"#!/bin/sh\n{script}\n")
@@ -65,21 +67,40 @@ class SendIntervalTests(unittest.TestCase):
             )
             shell_script = root / "ups.sh"
             trace = root / "trace"
-            environment = dict(os.environ, TRACE=str(trace))
+            body = root / "body.json"
+            environment = dict(os.environ, TRACE=str(trace), BODY=str(body))
 
-            def invoke(script):
+            def invoke(script, expected_status=0):
                 shell_script.write_text(script)
                 trace.write_text("")
-                subprocess.run(["sh", str(shell_script)], env=environment, check=True, timeout=5)
+                result = subprocess.run(
+                    ["sh", str(shell_script)], env=environment, capture_output=True, timeout=5
+                )
+                self.assertEqual(result.returncode, expected_status, result.stderr)
                 return trace.read_text().splitlines()
 
-            first = invoke(source)
-            self.assertEqual(first, invoke(source))
+            for latitude, longitude in (("", "13.4"), ("51..2", "13.4"), ("05", "13.4"),
+                                        ("91", "13.4"), ("52.52", "-181"), ("52.52", "")):
+                with self.subTest(latitude=latitude, longitude=longitude):
+                    invalid = source.replace('LATITUDE="XX.XXX"', f'LATITUDE="{latitude}"').replace(
+                        'LONGITUDE="X.XXX"', f'LONGITUDE="{longitude}"'
+                    )
+                    self.assertEqual(invoke(invalid, expected_status=1), [])
+                    self.assertFalse(body.exists())
+
+            valid = source.replace('LATITUDE="XX.XXX"', 'LATITUDE="0"').replace(
+                'LONGITUDE="X.XXX"', 'LONGITUDE="-180"'
+            )
+            first = invoke(valid)
+            self.assertEqual(first, invoke(valid))
             self.assertEqual(len(first), 2)
             self.assertTrue(first[0].startswith("sleep:"))
             self.assertTrue(0 <= int(first[0].split(":")[1]) <= 60)
             self.assertEqual(first[1], "curl")
-            self.assertEqual(invoke(source.replace("SENDEZUFALL_S=60", "SENDEZUFALL_S=0")), ["curl"])
+            self.assertEqual(invoke(valid.replace("SENDEZUFALL_S=60", "SENDEZUFALL_S=0")), ["curl"])
+            payload = json.loads(body.read_text())
+            self.assertEqual((payload["latitude"], payload["longitude"]), (0, -180))
+            self.assertEqual(payload["integration_version"], "nut-shell-0.4")
 
 
 if __name__ == "__main__":

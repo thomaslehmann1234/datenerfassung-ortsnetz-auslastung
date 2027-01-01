@@ -67,6 +67,19 @@ SENDEZUFALL_S=60
 # Zeitstempel in UTC / ISO 8601
 TIMESTAMP="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
+# Koordinaten werden direkt als JSON-Zahlen eingesetzt.
+valid_coordinate() {
+    LC_ALL=C ORTSNETZ_COORDINATE="$1" awk -v limit="$2" 'BEGIN {
+        value = ENVIRON["ORTSNETZ_COORDINATE"]
+        exit !(value ~ /^-?(0|[1-9][0-9]*)([.][0-9]+)?$/ && value >= -limit && value <= limit)
+    }'
+}
+
+if ! valid_coordinate "$LATITUDE" 90 || ! valid_coordinate "$LONGITUDE" 180; then
+    echo "$TIMESTAMP invalid_coordinate LATITUDE (-90 bis 90) und LONGITUDE (-180 bis 180) als Dezimalzahlen eintragen" | tee -a "$LOG" >&2
+    exit 1
+fi
+
 if ! VOLTAGE="$(upsc "$UPS_NAME" input.voltage 2>/dev/null)"; then
     echo "$TIMESTAMP upsc_failed metric=input.voltage" >> "$LOG"
     exit 1
@@ -122,7 +135,7 @@ PAYLOAD=$(cat <<EOF
   "l2_v": -1,
   "l3_v": -1,
   "smartmeter_model": "NUT-connected UPS",
-  "integration_version": "nut-shell-0.3"
+  "integration_version": "nut-shell-0.4"
 }
 EOF
 )

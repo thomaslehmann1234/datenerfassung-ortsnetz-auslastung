@@ -102,7 +102,7 @@ LONGITUDE="X.XXX"
 upsc -l
 ```
 
-Bei den Koordinaten muss nicht zwingend die exakte Hausposition verwendet werden. Für die Ortsnetz-Auswertung kann eine leicht gerundete Position sinnvoll sein.
+Bei den Koordinaten genügt eine leicht gerundete Position. Breitengrade von −90 bis 90 und Längengrade von −180 bis 180 sind gültig. Dezimalstellen mit Punkt und ohne führende Nullen im Ganzzahlteil eintragen, etwa `5.123` statt `05.123`. Ungültige Eingaben werden protokolliert und blockieren den Upload.
 
 ## Manueller Test
 

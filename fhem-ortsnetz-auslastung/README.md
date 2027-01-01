@@ -18,7 +18,7 @@ Ein einzelnes FHEM-`at` liest drei vorhandene Spannungs-Readings und optional di
    **Hinweis:** Der Code verwendet einfache Semikolons und gehört deshalb in das Feld DEF. In der Kommandozeile und in der `fhem.cfg` trennt FHEM Befehle an `;`. Dort müsste jedes `;` als `;;` geschrieben werden.
 
 3. Im DEF die Werte im Block **Konfiguration** anpassen:
-   - `$lat` und `$lon`: ungefährer Standort, siehe Abschnitt Koordinaten im [Haupt-README](../README.md)
+   - `$lat` und `$lon`: ungefährer Standort in Dezimalgrad (Breitengrad −90 bis 90, Längengrad −180 bis 180). Bei fehlenden oder ungültigen Werten steht der Grund in `api_status`. [Koordinaten im Haupt-README](../README.md)
    - `@src`: pro Phase Device-Name und Reading mit der Spannung in Volt, je nach Gerät z. B. `voltage` oder `voltage_0`. Für eine nicht gemessene Phase `[]` eintragen; sie wird als `-1` gesendet.
    - `@freq`: Device und Reading der Netzfrequenz in Hz, `()` wenn nicht vorhanden
    - `$alle`: `1` sendet nur, wenn alle konfigurierten Phasen gültig sind (Standard). `0` sendet auch, wenn einzelne Phasen fehlen, und meldet diese als `-1`.
@@ -32,7 +32,7 @@ Den Gerätenamen ermittelt der Code selbst, das `at` kann also beliebig heißen.
 
 - Gesendet wird alle fünf Minuten.
 - Ein Spannungswert gilt als gültig, wenn er größer als 0 und höchstens 500 V ist und das Reading nicht älter als 10 Minuten ist. Für die Frequenz gelten 45 bis 55 Hz und dieselbe Altersgrenze.
-- Übertragen werden `l1_v`, `l2_v`, `l3_v` und, falls vorhanden, `grid_frequency_hz`. Dazu kommen `integration_version` (`fhem-0.3`) und einmalig `smartmeter_model`.
+- Übertragen werden `l1_v`, `l2_v`, `l3_v` und, falls vorhanden, `grid_frequency_hz`. Dazu kommen `integration_version` (`fhem-0.4`) und einmalig `smartmeter_model`.
 - Readings am `at`:
   - `l1_v`, `l2_v`, `l3_v`: Rohwerte, auch ungültige
   - `api_status`: `HTTP 202` bei Annahme, sonst Fehler oder Grund für das Überspringen
