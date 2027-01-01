@@ -1,0 +1,3 @@
+/.venv/
+/emu_ortsnetz_sender_*.log
+/emu_ortsnetz_verlauf.jsonl
