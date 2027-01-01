@@ -14,7 +14,7 @@ return [
         'username' => null,      // nur falls nötig
         'password' => null,
         'tls'      => false,
-        // 'tls_ca_file' => __DIR__ . '/broker.crt', // Zertifikat des Brokers, falls selbst signiert
+        // 'tls_ca_file' => __DIR__ . '/broker-ca.pem', // Vertrauenswürdig bezogene CA- oder selbst signierte Broker-PEM
     ],
 
     // VRM Portal-ID des GX-Geräts (Cerbo: Einstellungen -> VRM Online-Portal -> VRM-Portal-ID)

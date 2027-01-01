@@ -83,6 +83,7 @@ INTERVAL_S = 300          # Minimum 300
 ```
 
 `PV_FORECAST_KWH` ist die Prognose für den heutigen Tag. Sie wird nur mit `PLANT_KWP` und bis 10 kWh je kWp gesendet, weil die API sonst die ganze Messung ablehnt.
+Bei einer ungültigen Anlagengröße sendet das Script die Messwerte ohne Anlagengröße und Prognose. Gültig sind Werte über 0 bis einschließlich 1000 kWp.
 
 Koordinaten lassen sich über [OpenStreetMap](https://www.openstreetmap.org/) bestimmen: Ort suchen, mit der rechten Maustaste auf die Karte klicken und **„Abfrage starten“** wählen.
 

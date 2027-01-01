@@ -75,6 +75,16 @@ def valid_forecast(v):
     return round(v, 2) if isinstance(v, (int, float)) and 0 <= v <= 100000 else None
 
 
+def valid_plant_capacity(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        capacity = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return capacity if 0 < capacity <= 1000 else None
+
+
 def read_values():
     svc = find_service("com.victronenergy.grid.")
     if svc:
@@ -118,12 +128,15 @@ def send_once():
     }
     if freq is not None and 45 <= freq <= 55:
         payload["grid_frequency_hz"] = round(freq, 2)
-    if PLANT_KWP:
-        payload["plant_capacity_kwp"] = PLANT_KWP
+    capacity = valid_plant_capacity(PLANT_KWP)
+    if capacity is not None:
+        payload["plant_capacity_kwp"] = capacity
+    elif PLANT_KWP is not None:
+        log("PLANT_KWP muss größer als 0 und höchstens 1000 sein, Anlagengröße nicht gesendet")
     forecast = valid_forecast(PV_FORECAST_KWH)
     if forecast is not None:
-        # Sonst lehnt die API die ganze Messung ab (HTTP 422)
-        if PLANT_KWP and forecast <= 10 * float(PLANT_KWP):
+        # Die API prüft die Anlagengröße aus dem Payload.
+        if capacity is not None and forecast / capacity <= 10:
             payload["pv_forecast_kwh"] = forecast
         else:
             log("PV_FORECAST_KWH braucht PLANT_KWP und höchstens 10 kWh je kWp, Prognose nicht gesendet")

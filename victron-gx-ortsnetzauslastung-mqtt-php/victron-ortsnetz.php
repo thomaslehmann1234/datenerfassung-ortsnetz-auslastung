@@ -16,8 +16,6 @@ declare(strict_types=1);
  *   php victron-ortsnetz.php --config=/pfad/zur/config.php
  */
 
-require_once __DIR__ . '/vendor/autoload.php';
-
 use PhpMqtt\Client\ConnectionSettings;
 use PhpMqtt\Client\Exceptions\MqttClientException;
 use PhpMqtt\Client\MqttClient;
@@ -47,6 +45,45 @@ function updateStatus(?string $file, array $update): void
     $cur = is_file($file) ? (json_decode((string)@file_get_contents($file), true) ?: []) : [];
     @file_put_contents($file, json_encode($update + $cur, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 }
+
+function mqttSettings(array $config): ConnectionSettings
+{
+    $tls = (bool)($config['tls'] ?? false);
+    $settings = (new ConnectionSettings())
+        ->setKeepAliveInterval(60)
+        ->setUseTls($tls)
+        ->setTlsVerifyPeer(true)
+        ->setTlsVerifyPeerName(true)
+        ->setTlsSelfSignedAllowed(false);
+    if (!empty($config['username'])) {
+        $settings = $settings->setUsername($config['username'])->setPassword($config['password'] ?? null);
+    }
+    if ($tls && !empty($config['tls_ca_file'])) {
+        $caFile = $config['tls_ca_file'];
+        if (!is_file($caFile) || !is_readable($caFile)) {
+            throw new InvalidArgumentException('tls_ca_file muss eine lesbare Zertifikatsdatei sein.');
+        }
+        $settings = $settings->setTlsCertificateAuthorityFile($caFile);
+    }
+    return $settings;
+}
+
+function recordNotification(string $key, string $message, bool $retained, array &$values, array &$stamps): void
+{
+    // Gespeicherte Nachrichten haben kein verlässliches Messdatum.
+    if ($retained) {
+        return;
+    }
+    $data = json_decode($message, true);
+    $value = is_array($data) ? ($data['value'] ?? null) : null;
+    $values[$key] = is_numeric($value) ? (float)$value : null;
+    $stamps[$key] = microtime(true);
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+    return;
+}
+require_once __DIR__ . '/vendor/autoload.php';
 
 // ---------------------------------------------------------------- Konfiguration
 $opts = getopt('', ['test', 'config::']);
@@ -92,14 +129,11 @@ $seenTopics = [];
 // ---------------------------------------------------------------- MQTT
 $m = $cfg['mqtt'];
 $mqtt = new MqttClient($m['host'], (int)($m['port'] ?? 1883), 'ortsnetz_victron_' . uniqid());
-$settings = (new ConnectionSettings())
-    ->setKeepAliveInterval(60)
-    ->setUseTls((bool)($m['tls'] ?? false));
-if (!empty($m['username'])) {
-    $settings = $settings->setUsername($m['username'])->setPassword($m['password'] ?? null);
-}
-if (!empty($m['tls_ca_file'])) {
-    $settings = $settings->setTlsCertificateAuthorityFile($m['tls_ca_file']);
+try {
+    $settings = mqttSettings($m);
+} catch (InvalidArgumentException $e) {
+    logmsg('MQTT-Konfiguration ungültig: ' . $e->getMessage());
+    exit(2);
 }
 try {
     $mqtt->connect($settings, true);
@@ -107,22 +141,13 @@ try {
     logmsg('MQTT-Verbindung fehlgeschlagen: ' . $e->getMessage());
     exit(1);
 }
-$connectedAt = microtime(true);
 logmsg("Verbunden mit {$m['host']}:" . ($m['port'] ?? 1883));
 
-$subscribe = function (string $key, string $path) use ($mqtt, $portal, $service, $instance, $connectedAt, &$values, &$stamps, &$seenTopics) {
+$subscribe = function (string $key, string $path) use ($mqtt, $portal, $service, $instance, &$values, &$stamps, &$seenTopics) {
     $topic = "N/$portal/$service/$instance/$path";
-    $mqtt->subscribe($topic, function (string $t, string $message, bool $retained) use ($key, $connectedAt, &$values, &$stamps, &$seenTopics) {
+    $mqtt->subscribe($topic, function (string $t, string $message, bool $retained) use ($key, &$values, &$stamps, &$seenTopics) {
         $seenTopics[$t] = true;
-        // Direkt nach dem Abonnieren liefert der Broker gespeicherte Werte unbekannten Alters. Später sind es
-        // neue Werte, auch wenn manche Broker (z. B. ioBroker) sie weiterhin als "retained" kennzeichnen.
-        if ($retained && microtime(true) - $connectedAt < 10) {
-            return;
-        }
-        $data = json_decode($message, true);
-        $v = is_array($data) ? ($data['value'] ?? null) : null;   // null = Gerät meldet "ungültig"
-        $values[$key] = is_numeric($v) ? (float)$v : null;
-        $stamps[$key] = microtime(true);
+        recordNotification($key, $message, $retained, $values, $stamps);
     }, 0);
     logmsg("Abonniert: $topic");
 };

@@ -30,7 +30,7 @@ PHP-Script, das die Netzspannung (L1–L3) und optional die Netzfrequenz eines V
 
 1. MQTT am GX aktivieren: *Einstellungen → Dienste → MQTT am LAN (Klartext)* einschalten
    (oder die SSL-Variante, dann in der Config `'tls' => true` und den passenden Port setzen).
-   Bei einem selbst signierten Zertifikat zusätzlich `'tls_ca_file'` angeben, siehe Fehlersuche.
+   Bei einer privaten CA oder einem selbst signierten Zertifikat zusätzlich `'tls_ca_file'` angeben, siehe Fehlersuche.
    Falls du bereits einen eigenen Mosquitto-Broker verwendest, der die Daten des Cerbo spiegelt, nimm dessen Adresse.
 2. **VRM Portal-ID** notieren: *Einstellungen → VRM Online-Portal → VRM-Portal-ID* (12 Zeichen, z. B. `xxxxxxxxxxxx`).
 3. Die Spannungen müssen am GX verfügbar sein, d. h. ein Netzzähler (z. B. Victron EM24/ET340) oder ein Multi/Quattro am Netz ist angeschlossen.
@@ -153,7 +153,7 @@ Ist `last_success` älter als ca. 10 Minuten, stimmt etwas nicht.
 - Das Script sendet beim Start sobald Werte vorliegen (spätestens nach 30 s), danach alle `interval` Sekunden (Standard und Minimum 300).
 - Gesendet werden nur Spannungen zwischen **150 und 300 V**, die nicht älter als `max_age` (Standard und Maximum 5 min) sind. Fehlt eine erwartete Phase, wird sie als `-1` gesendet und eine Warnung ins Log geschrieben; ohne gültige Phase wird nichts gesendet. Die Frequenz wird nur bei 45–55 Hz mitgesendet.
 - Kurz vor jeder Meldung fordert das Script alle Werte beim GX neu an. Als Messzeit (`observed_at`) sendet es den Zeitpunkt, zu dem der älteste gesendete Spannungswert eingetroffen ist.
-- Werte, die ein Broker direkt nach dem Verbinden aus seinem Speicher liefert (retained), werden nicht verwendet, weil ihr Alter unbekannt ist.
+- Als retained zugestellte Nachrichten werden unabhängig vom Empfangszeitpunkt verworfen. Ein gespiegelter Broker muss aktuelle Werte als Live-Nachrichten liefern.
 - Einphasige Anlagen: `phases => 1`; L2 und L3 werden als `-1` übertragen.
 - Zum GX sendet das Script alle 30 s ein MQTT-Keepalive (`R/<Portal-ID>/keepalive`), damit der GX Werte weiter veröffentlicht.
 
@@ -166,7 +166,11 @@ Ist `last_success` älter als ca. 10 Minuten, stimmt etwas nicht.
 | `vendor/autoload.php` nicht gefunden | `composer install` im Ordner ausführen |
 | Dienst startet nicht | `journalctl -u victron-ortsnetz -e`; PHP-Pfad und `User=` in der Service-Datei prüfen |
 | Keine Schreibrechte für Log/Status | `chown -R www-data:www-data /opt/victron-ortsnetz` |
-| `certificate verify failed` bei `'tls' => true` | Der Broker nutzt ein selbst signiertes Zertifikat. Mit `openssl s_client -connect <broker>:8883 </dev/null \| openssl x509 > broker.crt` speichern und als `'tls_ca_file'` eintragen. `host` muss dem Namen im Zertifikat entsprechen |
+| `certificate verify failed` bei `'tls' => true` | Bei einer privaten CA die PEM-Datei der CA vom Broker-Administrator beziehen. Bei einem selbst signierten Broker-Zertifikat die PEM-Datei direkt aus der vertrauenswürdigen Broker-Konfiguration exportieren oder ihren SHA-256-Fingerabdruck über einen unabhängigen vertrauenswürdigen Kanal abgleichen. Diese Datei als `'tls_ca_file'` eintragen. `host` muss zur Identität im Zertifikat passen. |
+
+## Regressionstests
+
+Nach `composer install` im Projektordner `php test_victron_ortsnetz.php` ausführen. Die Tests prüfen die Verarbeitung von MQTT-Nachrichten und die TLS-Einstellungen ohne GX-Gerät.
 | API-Antwort 4xx | Meldung im Log lesen (z. B. Koordinaten oder Werte ungültig) |
 | Werte bleiben nach einigen Minuten aus | Keepalive-Optionen des GX/der Firmware prüfen (Issue im Projekt melden) |
 

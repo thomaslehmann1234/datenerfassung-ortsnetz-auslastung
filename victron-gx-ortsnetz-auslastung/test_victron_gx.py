@@ -152,6 +152,24 @@ class VictronGxTest(unittest.TestCase):
             self.assertEqual(self.gesendet[-1].get("pv_forecast_kwh"), erwartet)
             self.assertEqual(self.phasen(), [230.1, 229.9, 230.4])
 
+    def test_ungueltige_anlagengroesse_blockiert_messung_nicht(self):
+        for capacity in ("9,8", -1, 0, 1001, float("nan"), float("inf"), True):
+            with self.subTest(capacity=capacity), patch.object(
+                MODULE, "PLANT_KWP", capacity
+            ), patch.object(MODULE, "PV_FORECAST_KWH", 24.5):
+                self.assertEqual(self.run_main("--once"), 0)
+                self.assertNotIn("plant_capacity_kwp", self.gesendet[-1])
+                self.assertNotIn("pv_forecast_kwh", self.gesendet[-1])
+                self.assertEqual(self.phasen(), [230.1, 229.9, 230.4])
+
+    def test_anlagengroesse_wird_als_zahl_uebertragen(self):
+        with patch.object(MODULE, "PLANT_KWP", "9.8"), patch.object(
+            MODULE, "PV_FORECAST_KWH", 98
+        ):
+            self.assertEqual(self.run_main("--once"), 0)
+        self.assertEqual(self.gesendet[-1]["plant_capacity_kwp"], 9.8)
+        self.assertEqual(self.gesendet[-1]["pv_forecast_kwh"], 98)
+
     def test_dienst_laeuft_nach_fehlern_weiter(self):
         abbruch = http.client.IncompleteRead(b"<html>")
         self.antworten = [http_fehler(502, abbruch), Antwort(abbruch), http_fehler(422, b"{}"), OSError("kein Netz")]
