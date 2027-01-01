@@ -1,0 +1,90 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Alle Tests laufen ohne Gerät, ohne Zugangsdaten und ohne Aufruf der echten API.
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04 # für neuere Images gibt es kein Python 3.8 mehr
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Alle test_*.py ohne Zusatzpakete
+        run: |
+          shopt -s globstar
+          fehler=0
+          for datei in **/test_*.py; do
+            case "$datei" in ha-ortsnetz-auslastung/*|weewx-ortsnetz-auslastung/*) continue ;; esac
+            echo "== $datei"
+            python3 "$datei" || { echo "::error file=$datei::Test fehlgeschlagen"; fehler=1; }
+          done
+          exit $fehler
+
+  node-und-syntax:
+    name: Node und Syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Alle test-*.cjs und test-*.js
+        run: node --test "**/test-*.cjs" "**/test-*.js"
+      - name: Syntax von JSON, PHP und Shell
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s globstar
+          fehler=0
+          for datei in **/*; do
+            case "$datei" in
+              *.json|*/kesm.js) python3 -m json.tool "$datei" > /dev/null ;;
+              *.php) php -l "$datei" ;;
+              *.sh) sh -n "$datei" ;;
+            esac || { echo "::error file=$datei::Syntaxfehler"; fehler=1; }
+          done
+          exit $fehler
+
+  zusatzpakete:
+    name: WeeWX und Home Assistant
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # Feste Versionen, damit ein neues Release nicht unbeteiligte Pull Requests blockiert.
+      - run: pip install weewx==5.6.0 homeassistant==2026.12.3
+      - name: Tests mit Zusatzpaketen
+        run: |
+          fehler=0
+          for datei in ha-ortsnetz-auslastung/test_*.py weewx-ortsnetz-auslastung/test_*.py; do
+            echo "== $datei"
+            python3 "$datei" || { echo "::error file=$datei::Test fehlgeschlagen"; fehler=1; }
+          done
+          exit $fehler
