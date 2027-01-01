@@ -155,8 +155,9 @@ def payload():
         result["plant_capacity_kwp"] = valid(PLANT_CAPACITY_KWP, 0.01, 1000, "PV-Leistung")
     if PV_FORECAST_KWH is not None:
         forecast = valid(PV_FORECAST_KWH, 0, 100000, "PV-Prognose")
-        # Ohne Anlagengröße oder über 10 kWh je kWp lehnt die API die ganze Messung ab
-        if PLANT_CAPACITY_KWP is not None and forecast <= 10 * PLANT_CAPACITY_KWP:
+        # Die API prüft die Anlagengröße aus dem Payload.
+        capacity = result.get("plant_capacity_kwp")
+        if capacity is not None and forecast / capacity <= 10:
             result["pv_forecast_kwh"] = forecast
         else:
             print("PV_FORECAST_KWH passt nicht zu PLANT_CAPACITY_KWP und wird nicht übertragen.", file=sys.stderr)

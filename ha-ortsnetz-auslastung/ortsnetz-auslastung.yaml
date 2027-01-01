@@ -92,9 +92,9 @@ actions:
       - stop: "Keine gültige Phase"
 
   # 5. Baut aus den Messwerten den API Payload für ortsnetz-auslastung.de
-  #    zusammen und parkt diesen in der Variable "json_payload". Zusatzfelder
-  #    ohne Wert (z.B. Sensor "unavailable") werden weggelassen, die API würde
-  #    sonst die ganze Messung ablehnen.
+  #    zusammen und parkt diesen in der Variable "json_payload". Nicht verfügbare
+  #    Sensorwerte werden weggelassen. Ein ausdrücklich gesetztes null wird
+  #    beim Widerruf der Freigabe und beim Löschen von Standortangaben übertragen.
   - alias: "Payload bauen"
     variables:
       json_payload: >-
@@ -106,9 +106,12 @@ actions:
           {%- set p = dict(p, grid_frequency_hz=grid_frequency) -%}
         {%- endif -%}
         {%- set ns = namespace(out=p) -%}
+        {%- set clearable_fields = ['publish_energy_data', 'plant_capacity_kwp',
+                                    'smartmeter_model', 'battery_capacity'] -%}
         {%- for key, value in (optional_fields or {}).items()
-            if value not in [none, '', 'unknown', 'unavailable']
-            and (key != 'pv_forecast_kwh' or value is number) -%}
+            if (value is none and key in clearable_fields)
+            or (value not in [none, '', 'unknown', 'unavailable']
+                and (key != 'pv_forecast_kwh' or value is number)) -%}
           {%- set ns.out = dict(ns.out, **{key: value}) -%}
         {%- endfor -%}
         {{ ns.out }}

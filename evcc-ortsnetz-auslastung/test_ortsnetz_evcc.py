@@ -63,6 +63,22 @@ class PayloadTests(unittest.TestCase):
             ), patch("builtins.print"):
                 self.assertEqual(MODULE.payload().get("pv_forecast_kwh"), forecast)
 
+    def test_forecast_limit_uses_the_capacity_in_the_payload(self):
+        cases = (
+            ("10", 40.0, 40.0),
+            (10.004, 100.03, None),
+            (10.004, 100.0, 100.0),
+        )
+        for capacity, forecast, expected_forecast in cases:
+            with self.subTest(capacity=capacity, forecast=forecast), patch.object(
+                MODULE, "read_shelly", return_value=(230.1, 229.9, 231.2, 49.98)
+            ), patch.object(MODULE, "PLANT_CAPACITY_KWP", capacity), patch.object(
+                MODULE, "PV_FORECAST_KWH", forecast
+            ), patch("builtins.print"):
+                data = MODULE.payload()
+                self.assertEqual(data["plant_capacity_kwp"], 10.0)
+                self.assertEqual(data.get("pv_forecast_kwh"), expected_forecast)
+
     def test_optional_attributes_are_added(self):
         with patch.object(MODULE, "SOURCE", "shelly"), patch.object(
             MODULE, "read_shelly", return_value=(230.1, 229.9, 231.2, 49.98)
