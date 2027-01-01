@@ -1,6 +1,6 @@
 /*
  * Ortsnetz-Auslastung for EcoFlow Smart Meter (ioBroker JavaScript adapter)
- * Version: 0.1.2
+ * Version: 0.1.3
  *
  * Reads the phase voltages of an EcoFlow Smart Meter from the ioBroker
  * adapter ecoflow-mqtt and uploads them every five minutes.
@@ -47,7 +47,7 @@ const CONFIG = {
 };
 
 const API_URL = 'https://www.ortsnetz-auslastung.de/v1/measurements';
-const VERSION = 'iobroker-ecoflow-0.1.2';
+const VERSION = 'iobroker-ecoflow-0.1.3';
 const LOG_PREFIX = 'Ortsnetz-Auslastung:';
 
 const IDS = {
@@ -256,7 +256,7 @@ async function uploadMeasurement() {
 initStatusStates()
     .catch((e) => log(`${LOG_PREFIX} Status-Datenpunkte nicht angelegt: ${e}`, 'warn'))
     .finally(() => {
-        // Every five minutes at minute 0, 5, 10, ... plus once at start
-        schedule('*/5 * * * *', uploadMeasurement);
+        // Every five minutes counted from the script start, so that not all installations send at the same second
+        setInterval(uploadMeasurement, 5 * 60 * 1000);
         uploadMeasurement();
     });

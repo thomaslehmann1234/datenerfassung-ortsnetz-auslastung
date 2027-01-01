@@ -6,8 +6,10 @@ import math
 import socket
 import struct
 import sys
+import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 
 # Quelle: "shelly" (Shelly Gen2/3 EM) oder "modbus" (Modbus TCP)
@@ -36,8 +38,10 @@ MODBUS_L2_REGISTER = None
 MODBUS_L3_REGISTER = None
 MODBUS_FREQUENCY_REGISTER = None
 
+MAX_SEND_DELAY_S = 60           # maximaler fester Sendeversatz pro Standort in Sekunden, 0 = aus
+
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "evcc-source-py-1.1"
+INTEGRATION_VERSION = "evcc-source-py-1.2"
 
 
 class MeasurementError(RuntimeError):
@@ -166,6 +170,15 @@ def payload():
     return result
 
 
+def wait_before_send(latitude, longitude):
+    """Bestimmt für denselben Standort in jedem Lauf denselben Sendeversatz."""
+    source = f"evcc:{latitude:.6f},{longitude:.6f}"
+    delay = zlib.crc32(source.encode("ascii")) % (MAX_SEND_DELAY_S + 1)
+    if delay:
+        print(f"Sendeversatz: warte {delay} s, damit nicht alle Quellen gleichzeitig senden.", flush=True)
+        time.sleep(delay)
+
+
 def send(data):
     request = urllib.request.Request(
         API_URL,
@@ -189,6 +202,7 @@ def main():
         if "--dry-run" in sys.argv:
             print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
+            wait_before_send(data["latitude"], data["longitude"])
             send(data)
             print("Messung übertragen.")
     except MeasurementError as error:

@@ -26,6 +26,7 @@ import base64
 import http.client
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -78,7 +79,7 @@ ABTAST_S = 10.0
 INTERVALL_S = 300
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "loxone-0.1.1"
+INTEGRATION_VERSION = "loxone-0.1.2"
 SMARTMETER_MODEL = "Loxone Miniserver"
 
 # =======================================================================
@@ -325,17 +326,20 @@ def senden(payload):
 		raise SendeFehler(f"HTTP {status_code}: {text}")
 
 
-def naechste_grenze(jetzt):
-	"""Das nächste Vielfache von INTERVALL_S nach jetzt (Unix-Zeit), z. B. :00, :05, :10."""
-	return (int(jetzt) // INTERVALL_S + 1) * INTERVALL_S
+def naechste_grenze(jetzt, versatz):
+	"""Das nächste Vielfache von INTERVALL_S nach jetzt (Unix-Zeit), um versatz Sekunden verschoben."""
+	return (int(jetzt - versatz) // INTERVALL_S + 1) * INTERVALL_S + versatz
 
 
-def dauerbetrieb(uhr=time.time, schlafen=time.sleep, runden=None):
+def dauerbetrieb(uhr=time.time, schlafen=time.sleep, runden=None, versatz=None):
 	"""Liest alle ABTAST_S Sekunden und sendet an jeder Intervallgrenze die Messung des
-	abgelaufenen Intervalls. runden begrenzt die Zahl der Intervalle (für Tests)."""
-	log(f"Dauerbetrieb: alle {ABTAST_S:g} s lesen, alle {INTERVALL_S} s senden ({LOXONE_HOST}).")
+	abgelaufenen Intervalls. runden begrenzt die Zahl der Intervalle (für Tests).
+	versatz verschiebt die Grenzen, ohne Angabe zufällig je Start, damit nicht alle Quellen gleichzeitig senden."""
+	if versatz is None:
+		versatz = random.randrange(INTERVALL_S)
+	log(f"Dauerbetrieb: alle {ABTAST_S:g} s lesen, alle {INTERVALL_S} s senden, Sendeversatz {versatz} s ({LOXONE_HOST}).")
 	proben = []
-	grenze = naechste_grenze(uhr())
+	grenze = naechste_grenze(uhr(), versatz)
 	gesendet = 0
 	while runden is None or gesendet < runden:
 		beginn = uhr()
@@ -349,7 +353,7 @@ def dauerbetrieb(uhr=time.time, schlafen=time.sleep, runden=None):
 			except (MesswertFehler, SendeFehler) as fehler:
 				log(f"FEHLER: {fehler}")
 			proben = []
-			grenze = naechste_grenze(uhr())
+			grenze = naechste_grenze(uhr(), versatz)
 			gesendet += 1
 		schlafen(max(0.5, ABTAST_S - (uhr() - beginn)))
 

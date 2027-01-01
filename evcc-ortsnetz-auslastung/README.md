@@ -63,6 +63,8 @@ Bei korrektem Payload ohne `--dry-run` ausführen. Für fünf Minuten Intervall 
 3-59/5 * * * * /usr/bin/python3 /opt/ortsnetz-auslastung/ortsnetz_evcc.py > /dev/null 2>&1
 ```
 
+Vor dem Senden wartet das Script bis zu 60 Sekunden. Der aus dem Standort berechnete Versatz bleibt über die Aufrufe hinweg gleich (`MAX_SEND_DELAY_S`, `0` = aus).
+
 Die Umleitung nach `/dev/null` vermeidet dauerhafte Schreibzugriffe. Für eine kurze Fehlersuche kann die Ausgabe temporär nach `/tmp/ortsnetz-auslastung.log` umgeleitet werden; `/tmp` belegt jedoch RAM.
 
 ## evcc-Meter-Konfiguration

@@ -41,6 +41,23 @@ class ShellyTests(unittest.TestCase):
             self.assertEqual(MODULE.read_shelly(), (230.1, -1, -1, 50.0))
 
 
+class DelayTests(unittest.TestCase):
+    def test_send_delay_after_measuring_and_not_on_dry_run(self):
+        for arguments, expected in (([], ["measure", 20, "send"]), (["--dry-run"], ["measure"])):
+            steps = []
+            with self.subTest(arguments=arguments), patch.object(
+                MODULE, "payload", side_effect=lambda: steps.append("measure") or {
+                    "latitude": 52.52, "longitude": 13.4,
+                }
+            ), patch.object(MODULE, "send", side_effect=lambda data: steps.append("send")), patch.object(
+                MODULE.zlib, "crc32", return_value=20
+            ), patch.object(MODULE.time, "sleep", side_effect=steps.append), patch.object(
+                MODULE.sys, "argv", ["script"] + arguments
+            ), patch("builtins.print"):
+                MODULE.main()
+                self.assertEqual(steps, expected)
+
+
 class PayloadTests(unittest.TestCase):
     def setUp(self):
         for name, value in (("LATITUDE", 52.52), ("LONGITUDE", 13.4)):

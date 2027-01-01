@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from datetime import date, datetime, timezone
 
 # ============================ Konfiguration ============================
@@ -56,8 +57,11 @@ SMARTMETER_MODEL = ""
 # Messwerte, die älter als diese Anzahl Sekunden sind, werden verworfen
 MAX_ALTER_S = 600
 
+# Maximaler fester Sendeversatz pro Standort in Sekunden, damit nicht alle Quellen gleichzeitig senden (0 = aus)
+SENDEZUFALL_S = 60
+
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "volkszaehler-py-1.1"
+INTEGRATION_VERSION = "volkszaehler-py-1.2"
 
 # =======================================================================
 
@@ -195,6 +199,15 @@ def payload_erstellen():
 	return payload
 
 
+def sendeverzoegern():
+	"""Bestimmt für denselben Standort in jedem Lauf denselben Versatz."""
+	quelle = f"volkszaehler:{LATITUDE:.6f},{LONGITUDE:.6f}"
+	wartezeit = zlib.crc32(quelle.encode("ascii")) % (SENDEZUFALL_S + 1)
+	if wartezeit:
+		log(f"Sendeversatz: warte {wartezeit} s, damit nicht alle Quellen gleichzeitig senden.")
+		time.sleep(wartezeit)
+
+
 def senden(payload):
 	anfrage = urllib.request.Request(
 		API_URL,
@@ -243,6 +256,7 @@ def main():
 		print(json.dumps(payload, indent="\t", ensure_ascii=False))
 		return
 
+	sendeverzoegern()
 	senden(payload)
 
 

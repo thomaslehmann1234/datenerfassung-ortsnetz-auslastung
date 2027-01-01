@@ -124,7 +124,7 @@ python3 /opt/ortsnetz-alphaess/ortsnetz_alphaess.py --dry-run
   "l1_v": 245.0,
   "l2_v": 232.0,
   "l3_v": 230.0,
-  "integration_version": "alphaess-0.1.0",
+  "integration_version": "alphaess-0.1.2",
   "grid_frequency_hz": 50.01
 }
 ```
@@ -144,7 +144,7 @@ In `crontab -e` einen Aufruf alle fünf Minuten eintragen; hier ebenfalls die ei
 */5 * * * * ALPHAESS_HOST=192.0.2.10 LATITUDE=52.52 LONGITUDE=13.40 /usr/bin/python3 /opt/ortsnetz-alphaess/ortsnetz_alphaess.py >> /tmp/ortsnetz-alphaess.log 2>&1
 ```
 
-Zusätzliche Einstellungen, etwa `ALPHAESS_PORT=1502` für einen Proxy oder `ALPHAESS_VOLTAGE_SCALE=0.1`, genauso vor den Aufruf setzen. Das Script selbst startet keinen Timer. Ein manueller Upload und cron dürfen nicht gleichzeitig für dieselbe Messung laufen.
+Zusätzliche Einstellungen, etwa `ALPHAESS_PORT=1502` für einen Proxy oder `ALPHAESS_VOLTAGE_SCALE=0.1`, genauso vor den Aufruf setzen. Das Script selbst startet keinen Timer. Vor dem Senden wartet es bis zu 60 Sekunden. Der aus dem Standort berechnete Versatz bleibt über die Aufrufe hinweg gleich (`MAX_SEND_DELAY_S` im Script, `0` = aus). Ein manueller Upload und cron dürfen nicht gleichzeitig für dieselbe Messung laufen.
 
 ### Fehlerbehandlung und Grenzen
 

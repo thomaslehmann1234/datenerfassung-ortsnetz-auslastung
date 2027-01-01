@@ -55,6 +55,10 @@ API_URL="https://www.ortsnetz-auslastung.de/v1/measurements"
 # Lokale Logdatei
 LOG="/share/Public/ortsnetz-ups.log"
 
+# Maximaler fester Sendeversatz pro Standort in Sekunden,
+# damit nicht alle Quellen gleichzeitig senden (0 = aus)
+SENDEZUFALL_S=60
+
 
 # ------------------------------------------------------------
 # Messwerte aus NUT lesen
@@ -118,7 +122,7 @@ PAYLOAD=$(cat <<EOF
   "l2_v": -1,
   "l3_v": -1,
   "smartmeter_model": "NUT-connected UPS",
-  "integration_version": "nut-shell-0.1"
+  "integration_version": "nut-shell-0.3"
 }
 EOF
 )
@@ -127,6 +131,13 @@ EOF
 # ------------------------------------------------------------
 # Messwert übertragen
 # ------------------------------------------------------------
+
+# cksum berechnet für denselben Standort bei jedem Aufruf denselben Versatz.
+if [ "$SENDEZUFALL_S" -gt 0 ]; then
+    CHECKSUM=$(printf '%s\n' "nut:$LATITUDE,$LONGITUDE" | cksum)
+    CHECKSUM=${CHECKSUM%% *}
+    sleep "$((CHECKSUM % (SENDEZUFALL_S + 1)))"
+fi
 
 TMP_RESPONSE="/tmp/ortsnetz-response.$$"
 
