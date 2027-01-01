@@ -41,7 +41,7 @@ Zugangsdaten und Standort stehen in einer `.env`-Datei oder in Environment-Varia
 | `LATITUDE`, `LONGITUDE` | ja | Ungefährer Standort in Dezimalgrad, z. B. `48.109569` und `11.726477` |
 | `METER_INDEX` | – | Index des Netzzählers, Standard ist die automatische Suche nach `PM_TYPE_ROOT` |
 | `PLANT_CAPACITY_KWP` | – | Installierte PV-Leistung in kWp. Leer = die installierte Spitzenleistung des Kraftwerks |
-| `BATTERY_CAPACITY_KWH` | – | Nutzbare Batteriespeicherkapazität aus dem Datenblatt. Leer = die installierte Kapazität als Näherung |
+| `BATTERY_CAPACITY_KWH` | – | Nutzbare Batteriespeicherkapazität in kWh aus dem Datenblatt, höchstens 150. Leer = die installierte Kapazität als Näherung |
 | `SMARTMETER_MODEL` | – | Freie Bezeichnung des Messgeräts. Leer = Modell des Kraftwerks ohne Seriennummer |
 | `PV_FORECAST_HA_URL` | – | Basis-URL des Home Assistant, z. B. `http://192.168.60.10:8123`; nur für die Prognose |
 | `PV_FORECAST_HA_TOKEN` | – | Long-lived Token mit Scope *Read & Historical* für die Prognose aus Home Assistant |
@@ -147,7 +147,7 @@ python3 /opt/ortsnetz-e3dc/e3dc_ortsnetz.py --dry-run
   "l2_v": 231.02,
   "l3_v": 229.85,
   "smartmeter_model": "E3/DC S10_Mini",
-  "integration_version": "e3dc-rscp-1.4",
+  "integration_version": "e3dc-rscp-1.5",
   "l1_v_min": 229.0,
   "l1_v_max": 231.5,
   "l1_v_avg": 230.23,

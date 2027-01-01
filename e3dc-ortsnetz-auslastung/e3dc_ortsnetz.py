@@ -125,7 +125,7 @@ SENDEZUFALL_S = 60
 ENV_DATEI = None
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "e3dc-rscp-1.4"
+INTEGRATION_VERSION = "e3dc-rscp-1.5"
 
 # Maximale Laufzeit eines Aufrufs in Sekunden. Die RSCP-Timeouts begrenzen nur einzelne
 # Netzwerkoperationen; eine halb offene Verbindung würde den cron-/systemd-Lauf sonst
@@ -350,8 +350,8 @@ def konfiguration_pruefen():
         raise KonfigurationsFehler("METER_INDEX muss zwischen 0 und 7 liegen.")
     if PLANT_CAPACITY_KWP is not None and not 0 < PLANT_CAPACITY_KWP <= 1000:
         raise KonfigurationsFehler("PLANT_CAPACITY_KWP muss größer 0 und maximal 1000 sein.")
-    if BATTERY_CAPACITY_KWH is not None and not 0 < BATTERY_CAPACITY_KWH <= 2000:
-        raise KonfigurationsFehler("BATTERY_CAPACITY_KWH muss größer 0 und maximal 2000 sein.")
+    if BATTERY_CAPACITY_KWH is not None and not 0 < BATTERY_CAPACITY_KWH <= 150:
+        raise KonfigurationsFehler("BATTERY_CAPACITY_KWH muss größer 0 und maximal 150 sein (kWh, nicht Wh).")
     if SENDINTERVALL_S < 300:
         raise KonfigurationsFehler(
             "SENDINTERVALL_S darf nicht kleiner als 300 Sekunden sein (Sendeintervall der API).")
@@ -650,6 +650,9 @@ def batteriekapazitaet_kwh(e3dc):
         return None
     kwh = round(wert / 1000, 1)
     if kwh <= 0:
+        return None
+    if kwh > 150:
+        log(f"Warnung: Batteriekapazität {kwh} kWh liegt über 150 kWh, battery_capacity wird nicht übertragen.")
         return None
     return kwh
 

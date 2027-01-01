@@ -62,7 +62,7 @@ BATTERY_CAPACITY_KWH = None	# z. B. 10.2
 SMARTMETER_MODEL = None
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "goodwe-0.1.0"
+INTEGRATION_VERSION = "goodwe-0.1.1"
 
 # =======================================================================
 
@@ -316,8 +316,8 @@ def konfiguration_pruefen():
 		raise SystemExit("FEHLER: LATITUDE muss zwischen -90 und 90, LONGITUDE zwischen -180 und 180 liegen.")
 	if PLANT_CAPACITY_KWP is not None and (zahl(PLANT_CAPACITY_KWP) is None or not 0 < PLANT_CAPACITY_KWP <= 1000):
 		raise SystemExit("FEHLER: PLANT_CAPACITY_KWP muss größer 0 und maximal 1000 sein.")
-	if BATTERY_CAPACITY_KWH is not None and (zahl(BATTERY_CAPACITY_KWH) is None or not BATTERY_CAPACITY_KWH > 0):
-		raise SystemExit("FEHLER: BATTERY_CAPACITY_KWH muss größer 0 sein.")
+	if BATTERY_CAPACITY_KWH is not None and (zahl(BATTERY_CAPACITY_KWH) is None or not 0 < BATTERY_CAPACITY_KWH <= 150):
+		raise SystemExit("FEHLER: BATTERY_CAPACITY_KWH muss größer 0 und maximal 150 sein (kWh, nicht Wh).")
 
 
 def payload_erstellen():

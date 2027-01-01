@@ -13,10 +13,10 @@ from datetime import datetime, timezone
 # Quelle: "shelly" (Shelly Gen2/3 EM) oder "modbus" (Modbus TCP)
 SOURCE = "shelly"
 
-LATITUDE = 52.520008
-LONGITUDE = 13.404954
-PLANT_CAPACITY_KWP = 10.0       # None = nicht senden
-PV_FORECAST_KWH = None          # None = nicht senden
+LATITUDE = None                 # muss gesetzt werden, Dezimalgrad
+LONGITUDE = None                # muss gesetzt werden, Dezimalgrad
+PLANT_CAPACITY_KWP = None       # None = nicht senden
+PV_FORECAST_KWH = None          # None = nicht senden, braucht PLANT_CAPACITY_KWP
 SMARTMETER_MODEL = ""           # optional
 
 # Shelly Gen2/3: z. B. Shelly Pro 3EM. EM.GetStatus liefert a/b/c_voltage.
@@ -37,7 +37,7 @@ MODBUS_L3_REGISTER = None
 MODBUS_FREQUENCY_REGISTER = None
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "evcc-source-py-1.0"
+INTEGRATION_VERSION = "evcc-source-py-1.1"
 
 
 class MeasurementError(RuntimeError):
@@ -63,7 +63,14 @@ def valid(value, minimum, maximum, name):
 
 
 def read_shelly():
-    status = get_json(f"http://{SHELLY_HOST}/rpc/EM.GetStatus?id={SHELLY_EM_ID}")
+    try:
+        status = get_json(f"http://{SHELLY_HOST}/rpc/EM.GetStatus?id={SHELLY_EM_ID}")
+    except MeasurementError:
+        if not SHELLY_SINGLE_PHASE:
+            raise
+        # Der Pro EM50 hat keine EM-, sondern nur EM1-Komponenten
+        status = get_json(f"http://{SHELLY_HOST}/rpc/EM1.GetStatus?id={SHELLY_EM_ID}")
+        return valid(status.get("voltage"), 100, 300, "Shelly L1"), -1, -1, status.get("freq")
     l1 = valid(status.get("a_voltage"), 100, 300, "Shelly L1")
     if SHELLY_SINGLE_PHASE:
         l2 = l3 = -1
@@ -124,6 +131,8 @@ def read_modbus():
 
 
 def payload():
+    if LATITUDE is None or LONGITUDE is None:
+        raise MeasurementError("LATITUDE und LONGITUDE müssen im Script gesetzt werden.")
     if SOURCE == "shelly":
         l1, l2, l3, frequency = read_shelly()
     elif SOURCE == "modbus":
@@ -145,7 +154,13 @@ def payload():
     if PLANT_CAPACITY_KWP is not None:
         result["plant_capacity_kwp"] = valid(PLANT_CAPACITY_KWP, 0.01, 1000, "PV-Leistung")
     if PV_FORECAST_KWH is not None:
-        result["pv_forecast_kwh"] = valid(PV_FORECAST_KWH, 0, 100000, "PV-Prognose")
+        forecast = valid(PV_FORECAST_KWH, 0, 100000, "PV-Prognose")
+        # Die API prüft die Anlagengröße aus dem Payload.
+        capacity = result.get("plant_capacity_kwp")
+        if capacity is not None and forecast / capacity <= 10:
+            result["pv_forecast_kwh"] = forecast
+        else:
+            print("PV_FORECAST_KWH passt nicht zu PLANT_CAPACITY_KWP und wird nicht übertragen.", file=sys.stderr)
     if SMARTMETER_MODEL.strip():
         result["smartmeter_model"] = SMARTMETER_MODEL.strip()[:120]
     return result

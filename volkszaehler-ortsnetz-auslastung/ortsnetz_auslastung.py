@@ -57,7 +57,7 @@ SMARTMETER_MODEL = ""
 MAX_ALTER_S = 600
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "volkszaehler-py-1.0"
+INTEGRATION_VERSION = "volkszaehler-py-1.1"
 
 # =======================================================================
 
@@ -136,6 +136,9 @@ def pv_prognose_lesen():
 		return None
 	if not 0 <= kwh <= 100000:
 		log(f"PV-Prognose {kwh} kWh liegt außerhalb des gültigen Bereichs und wird nicht übertragen.")
+		return None
+	if PLANT_CAPACITY_KWP is None or kwh > 10 * PLANT_CAPACITY_KWP:
+		log(f"PV-Prognose {kwh} kWh passt nicht zu PLANT_CAPACITY_KWP und wird nicht übertragen.")
 		return None
 
 	return round(kwh, 2)

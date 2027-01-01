@@ -1,6 +1,6 @@
 /*
  * Ortsnetz-Auslastung for EcoFlow Smart Meter (ioBroker JavaScript adapter)
- * Version: 0.1.1
+ * Version: 0.1.2
  *
  * Reads the phase voltages of an EcoFlow Smart Meter from the ioBroker
  * adapter ecoflow-mqtt and uploads them every five minutes.
@@ -47,7 +47,7 @@ const CONFIG = {
 };
 
 const API_URL = 'https://www.ortsnetz-auslastung.de/v1/measurements';
-const VERSION = 'iobroker-ecoflow-0.1.1';
+const VERSION = 'iobroker-ecoflow-0.1.2';
 const LOG_PREFIX = 'Ortsnetz-Auslastung:';
 
 const IDS = {
@@ -193,9 +193,13 @@ async function uploadMeasurement() {
         // min/max/avg per phase; without updates in the interval use the current value
         for (const p of PHASES) {
             const values = interval[p].length ? interval[p] : [current[p]];
-            payload[`${p}_v_min`] = round(Math.min(...values));
-            payload[`${p}_v_max`] = round(Math.max(...values));
-            payload[`${p}_v_avg`] = round(values.reduce((a, b) => a + b, 0) / values.length);
+            const min = round(Math.min(...values));
+            const max = round(Math.max(...values));
+            const avg = round(values.reduce((a, b) => a + b, 0) / values.length);
+            payload[`${p}_v_min`] = min;
+            payload[`${p}_v_max`] = max;
+            // Rounding can move avg just outside min..max, which the API rejects
+            payload[`${p}_v_avg`] = Math.min(max, Math.max(min, avg));
         }
 
         if (CONFIG.sendGridPower) {

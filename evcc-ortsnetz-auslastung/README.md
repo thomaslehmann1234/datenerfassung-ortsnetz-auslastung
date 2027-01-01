@@ -17,7 +17,7 @@ sudo install -d /opt/ortsnetz-auslastung
 sudo install -m 755 ortsnetz_evcc.py /opt/ortsnetz-auslastung/
 ```
 
-Im Konfigurationsblock mindestens `SOURCE`, `LATITUDE` und `LONGITUDE` setzen. Die Beispielkoordinaten zeigen auf Berlin-Mitte; die Anlagenleistung ist mit 10 kWp vorbelegt.
+Im Konfigurationsblock mindestens `SOURCE`, `LATITUDE` und `LONGITUDE` setzen, ohne Koordinaten bricht das Script ab. Die Anlagenleistung `PLANT_CAPACITY_KWP` ist optional; `PV_FORECAST_KWH` wird nur mit Anlagenleistung und bis 10 kWh je kWp gesendet.
 
 ### Shelly Gen2/3
 
@@ -31,7 +31,7 @@ SHELLY_SINGLE_PHASE = False
 SMARTMETER_MODEL = "Shelly Pro 3EM"
 ```
 
-Das Script nutzt `EM.GetStatus` und die Felder `a_voltage`, `b_voltage`, `c_voltage` sowie optional `a_freq`. Für einen Pro EM50 `SHELLY_SINGLE_PHASE = True` setzen; L2 und L3 werden dann als `-1` übertragen.
+Das Script nutzt `EM.GetStatus` und die Felder `a_voltage`, `b_voltage`, `c_voltage` sowie optional `a_freq`. Für einen Pro EM50 `SHELLY_SINGLE_PHASE = True` setzen; L2 und L3 werden dann als `-1` übertragen. Der Pro EM50 kennt `EM.GetStatus` nicht, das Script liest dort `voltage` und `freq` aus `EM1.GetStatus`; `SHELLY_EM_ID` ist der Kanal (`0` oder `1`).
 
 ### Modbus TCP
 
