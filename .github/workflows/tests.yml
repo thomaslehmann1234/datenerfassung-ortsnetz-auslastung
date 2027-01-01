@@ -41,7 +41,7 @@ jobs:
           exit $fehler
 
   node-und-syntax:
-    name: Node und Syntax
+    name: Node, PHP und Syntax
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -51,8 +51,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Alle test-*.cjs und test-*.js
-        run: node --test "**/test-*.cjs" "**/test-*.js"
+      - name: Node-Regressionstests
+        run: node --test "**/test[-_]*.{cjs,js}" "**/*.test.{cjs,js}"
       - name: Syntax von JSON, PHP und Shell
         if: ${{ !cancelled() }}
         run: |
@@ -66,6 +66,12 @@ jobs:
             esac || { echo "::error file=$datei::Syntaxfehler"; fehler=1; }
           done
           exit $fehler
+      - name: Victron-MQTT-Regressionstest (PHP)
+        if: ${{ !cancelled() }}
+        working-directory: victron-gx-ortsnetzauslastung-mqtt-php
+        run: |
+          composer install --no-interaction --no-dev --no-progress --no-plugins --no-scripts
+          php test_victron_ortsnetz.php
 
   zusatzpakete:
     name: WeeWX und Home Assistant
