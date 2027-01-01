@@ -4,10 +4,12 @@ Run: python -m unittest discover -s weewx-ortsnetz-auslastung -p 'test_*.py'
 """
 
 import importlib.util
+import json
 import queue
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import weewx.restx
 
@@ -74,6 +76,82 @@ class UploaderTest(unittest.TestCase):
         self.assertFalse(thread.skip_this_post(1000))
         self.assertTrue(thread.skip_this_post(1599))
         self.assertFalse(thread.skip_this_post(1600))
+
+    def body(self, options=None, **readings):
+        thread = make_thread(**(options or {}))
+        with patch.object(uploader.log, "warning") as self.warning:
+            return json.loads(thread.get_post_body(dict(self.record, **readings))[0])
+
+    def test_phase_without_valid_voltage_is_sent_as_minus_one(self):
+        for volt in (0, 0.0, 0.04, -5.0, 501.0, None, float("nan"), float("inf")):
+            with self.subTest(volt=volt):
+                body = self.body({"l2_v": "referenceVoltage"}, referenceVoltage=volt)
+                self.assertEqual((body["l1_v"], body["l2_v"], body["l3_v"]), (230.1, -1, -1))
+                self.warning.assert_called_once()
+
+    def test_emergency_power_is_sent_without_any_voltage(self):
+        options = {"l2_v": "referenceVoltage", "emergency_power_active": "island"}
+        for island, expected in ((0.08, True), (0.0, False)):
+            body = self.body(options, supplyVoltage=0.0, referenceVoltage=0.0, island=island)
+            self.assertEqual((body["l1_v"], body["l2_v"], body["l3_v"]), (-1, -1, -1))
+            self.assertIs(body["emergency_power_active"], expected)
+        with self.assertRaises(weewx.restx.FailedPost):
+            self.body(options, supplyVoltage=0.0, referenceVoltage=0.0, island=None)
+
+    def test_forecast_needs_plant_size_and_is_limited(self):
+        # WeeWX stores energy in Wh.
+        weewx.units.obs_group_dict["forecast"] = "group_energy"
+        for kwp, watt_hours, expected in (
+                (None, 8000, None), (0.8, 8000, 8.0), (0.8, 8100, None), (0, 0, None),
+                (2000, 8000, None), (9.8, 0, 0.0), (9.8, None, None)):
+            with self.subTest(kwp=kwp, watt_hours=watt_hours):
+                body = self.body({"plant_capacity_kwp": kwp, "pv_forecast_kwh": "forecast"}, forecast=watt_hours)
+                self.assertEqual(body.get("pv_forecast_kwh"), expected)
+
+    def test_battery_capacity_limits(self):
+        for kwh, expected in ((10.2, 10.2), (150, 150.0), (0, None), (150.1, None), (10200, None)):
+            with self.subTest(kwh=kwh):
+                self.assertEqual(self.body({"battery_capacity": kwh}).get("battery_capacity"), expected)
+        # A reading of 0 is valid for the API. Only 0 in weewx.conf means "not set".
+        weewx.units.obs_group_dict["capacity"] = "group_energy"
+        self.assertEqual(self.body({"battery_capacity": "capacity"}, capacity=0.0)["battery_capacity"], 0)
+
+    def test_optional_values_out_of_range_are_left_out(self):
+        for field, name, value, expected in (
+                ("power_factor", "factor", 0.9444, 0.944), ("power_factor", "factor", -0.94, None),
+                ("power_factor", "factor", 1.01, None), ("l1_a", "batteryCurrent", 3.24, 3.2),
+                ("l1_a", "batteryCurrent", -3.2, None), ("battery_soc_percent", "soc", 100, 100),
+                ("battery_soc_percent", "soc", 100.4, None), ("grid_power_w", "power", -1200.0, -1200.0),
+                ("grid_power_w", "power", float("nan"), None), ("apparent_power_va", "power", -1.0, None),
+                ("grid_frequency_hz", "frequency", 49.9876, 49.988), ("grid_frequency_hz", "frequency", 0.0, None)):
+            with self.subTest(field=field, value=value):
+                weewx.units.obs_group_dict.update(
+                    soc="group_percent", power="group_power", frequency="group_frequency", batteryCurrent="group_amp")
+                body = self.body({field: name}, **{name: value})
+                self.assertEqual(body.get(field), expected)
+                self.assertEqual(body["l1_v"], 230.1)
+                self.assertEqual(self.warning.called, expected is None)
+
+    def test_power_factor_is_left_out_without_apparent_power(self):
+        weewx.units.obs_group_dict["power"] = "group_power"
+        options = {"power_factor": "factor", "apparent_power_va": "power"}
+        self.assertEqual(self.body(options, factor=0.94, power=500)["power_factor"], 0.94)
+        self.assertNotIn("power_factor", self.body(options, factor=0.94, power=0))
+
+    def test_smartmeter_model_placeholder_is_not_sent(self):
+        self.assertNotIn("smartmeter_model", self.body({"smartmeter_model": "replace_me"}))
+        self.assertEqual(self.body()["smartmeter_model"], "Test meter")
+
+    def test_rejected_uploads_are_not_repeated(self):
+        for code, tries in ((422, 1), (403, 1), (500, 3)):
+            with self.subTest(code=code):
+                thread = make_thread(retry_wait=0)
+                error = HTTPError(thread.server_url, code, "rejected", None, None)
+                with patch.object(uploader.random, "random", return_value=0), \
+                        patch.object(thread, "post_request", side_effect=error) as post:
+                    with self.assertRaises(weewx.restx.FailedPost):
+                        thread.process_record(self.record, None)
+                    self.assertEqual(post.call_count, tries)
 
 
 if __name__ == "__main__":

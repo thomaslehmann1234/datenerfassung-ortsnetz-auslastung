@@ -287,13 +287,14 @@ class UploadTests(unittest.TestCase):
             self.assertEqual(MODULE.main(), 0)
             upload.assert_not_called()
 
-    def test_random_delay_after_measuring_and_not_on_dry_run(self):
+    def test_send_delay_after_measuring_and_not_on_dry_run(self):
         for arguments, expected in (([], ["measure", 20, "send"]), (["--dry-run"], ["measure"])):
             steps = []
-            with self.subTest(arguments=arguments), patch.object(MODULE, "load_config"), \
+            with self.subTest(arguments=arguments), patch.object(
+                    MODULE, "load_config", return_value=MODULE.Config("test", 52.52, 13.4)), \
                     patch.object(MODULE, "collect_payload", side_effect=lambda config: steps.append("measure")), \
                     patch.object(MODULE, "send_payload", side_effect=lambda payload: steps.append("send")), \
-                    patch.object(MODULE.random, "randint", return_value=20), \
+                    patch.object(MODULE.zlib, "crc32", return_value=20), \
                     patch.object(MODULE.time, "sleep", side_effect=steps.append), \
                     patch.object(sys, "argv", ["script"] + arguments), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(MODULE.main(), 0)

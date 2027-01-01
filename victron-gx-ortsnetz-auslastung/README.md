@@ -18,7 +18,7 @@ Das Script sucht in dieser Reihenfolge:
 1. Netzzähler: `com.victronenergy.grid.*`, Pfade `/Ac/L1..L3/Voltage` und `/Ac/Frequency`
 2. VE.Bus: `com.victronenergy.vebus.*`, Pfade `/Ac/ActiveIn/L1..L3/V` und `/Ac/ActiveIn/L1/F`
 
-Ungültige oder nicht vorhandene L2/L3-Phasen werden mit `-1` übertragen. Das ist für einphasige Messungen vorgesehen. Fehlt oder ist L1 ungültig, wird kein Upload durchgeführt.
+Ungültige oder nicht vorhandene Phasen werden mit `-1` übertragen. Das ist für einphasige Messungen vorgesehen, auch auf L2 oder L3. Fehlt eine Phase, obwohl seit dem Start mehrere gemessen wurden, steht zusätzlich eine Warnung im Log. Ist keine Phase gültig, wird kein Upload durchgeführt.
 
 ## Installation
 
@@ -37,12 +37,14 @@ Ungültige oder nicht vorhandene L2/L3-Phasen werden mit `-1` übertragen. Das i
    chmod +x /data/ortsnetz/ortsnetz-victron-gx.py
    ```
 
-4. Im Konfigurationsblock des Scripts mindestens `LATITUDE` und `LONGITUDE` anpassen. `PLANT_KWP` und `PV_FORECAST_KWH` sind optional.
+4. Im Konfigurationsblock des Scripts mindestens `LATITUDE` und `LONGITUDE` eintragen; ohne sie startet das Script nicht. `PLANT_KWP` und `PV_FORECAST_KWH` sind optional.
 5. Einmalig testen:
 
    ```sh
    python3 /data/ortsnetz/ortsnetz-victron-gx.py --once
    ```
+
+   Der Exit-Code ist 0, wenn die API die Messung angenommen hat, sonst 1 (2 ohne Koordinaten).
 
 6. Autostart in `/data/rc.local` ergänzen:
 
@@ -72,20 +74,29 @@ nohup python3 /data/ortsnetz/ortsnetz-victron-gx.py > /dev/null 2>&1 &
 ## Konfiguration
 
 ```python
-LATITUDE = 52.520008
-LONGITUDE = 13.404954
+LATITUDE = None           # Pflicht, z. B. 52.520008
+LONGITUDE = None          # Pflicht, z. B. 13.404954
 PLANT_KWP = None          # optional: tatsächliche installierte PV-Leistung in kWp
-PV_FORECAST_KWH = None    # optional, z. B. 24.5
+PV_FORECAST_KWH = None    # optional, z. B. 24.5; nur mit PLANT_KWP, täglich zu aktualisieren
 SMARTMETER_MODEL = "Victron GX"
-INTERVAL_S = 300
+INTERVAL_S = 300          # Minimum 300
 ```
+
+`PV_FORECAST_KWH` ist die Prognose für den heutigen Tag. Sie wird nur mit `PLANT_KWP` und bis 10 kWh je kWp gesendet, weil die API sonst die ganze Messung ablehnt.
+Bei einer ungültigen Anlagengröße sendet das Script die Messwerte ohne Anlagengröße und Prognose. Gültig sind Werte über 0 bis einschließlich 1000 kWp.
 
 Koordinaten lassen sich über [OpenStreetMap](https://www.openstreetmap.org/) bestimmen: Ort suchen, mit der rechten Maustaste auf die Karte klicken und **„Abfrage starten“** wählen.
 
 ## Fehleranalyse
 
-- `Keine gültige L1-Spannung`: VE.Bus- oder Netzzählerdienst ist nicht verfügbar oder liefert keinen plausiblen L1-Wert.
+- `Keine gültige Spannung`: VE.Bus- oder Netzzählerdienst ist nicht verfügbar oder liefert keinen plausiblen Wert.
+- `Warnung: L2 ohne gültige Spannung`: Die Phase fehlt oder liegt außerhalb von 150–300 V, obwohl seit dem Start mehrere Phasen gemessen wurden.
 - `HTTP ...`: Die API hat den Request abgelehnt; Antwort im Log prüfen.
 - `Übertragung fehlgeschlagen`: Internetzugang, DNS und Systemzeit des GX-Geräts prüfen.
+- `Fehler: ...`: D-Bus-Abfrage oder Übertragung wurde abgebrochen. Das Script läuft weiter und versucht es im nächsten Intervall erneut.
 
 Das Log liegt bei obigem Autostart unter `/data/ortsnetz/ortsnetz-victron-gx.log`.
+
+## Test
+
+`python3 test_victron_gx.py` prüft das Script ohne GX-Gerät und ohne Netzwerk.

@@ -24,12 +24,12 @@ erfolgen, siehe README.md.
 import http.client
 import json
 import os
-import random
 import signal
 import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 
 # ============================ Konfiguration ============================
@@ -49,15 +49,15 @@ LONGITUDE = None	# z. B. 13.40
 PLANT_CAPACITY_KWP = None	# z. B. 9.8
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "smartwb-0.1.1"
+INTEGRATION_VERSION = "smartwb-0.1.2"
 SMARTMETER_MODEL = "smartWB"
 
 # Maximale Gesamtlaufzeit eines Aufrufs in Sekunden. Die HTTP-Timeouts begrenzen nur einzelne
 # Netzwerkoperationen, langsam weiter eintreffende Daten würden den Prozess sonst beliebig lange offenhalten.
 MAX_LAUFZEIT_S = 60
 
-# Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden (0 = aus).
-# Sie zählt zur Laufzeit und muss deshalb deutlich unter MAX_LAUFZEIT_S bleiben.
+# Maximaler fester Sendeversatz pro Standort in Sekunden, damit nicht alle Quellen gleichzeitig senden (0 = aus).
+# Die Wartezeit liegt vor dem 60-Sekunden-Messbudget. Bei mehr als 30 s die äußeren Timeouts anpassen.
 SENDEZUFALL_S = 30
 
 # =======================================================================
@@ -195,8 +195,9 @@ def payload_erstellen():
 
 
 def sendeverzoegern():
-	"""Wartet zufällig bis zu SENDEZUFALL_S Sekunden, observed_at bleibt die Messzeit."""
-	wartezeit = random.randint(0, SENDEZUFALL_S)
+	"""Bestimmt für denselben Standort in jedem Lauf denselben Versatz."""
+	quelle = f"smartwb:{LATITUDE:.6f},{LONGITUDE:.6f}"
+	wartezeit = zlib.crc32(quelle.encode("ascii")) % (SENDEZUFALL_S + 1)
 	if wartezeit:
 		log(f"Sendeversatz: warte {wartezeit} s, damit nicht alle Quellen gleichzeitig senden.")
 		time.sleep(wartezeit)
@@ -235,9 +236,11 @@ def main():
 	if any(argument != "--dry-run" for argument in argumente):
 		raise SystemExit(f"Aufruf: {sys.argv[0]} [--dry-run]")
 
-	laufzeit_begrenzen()
 	konfiguration_laden()
 	konfiguration_pruefen()
+	if "--dry-run" not in argumente:
+		sendeverzoegern()
+	laufzeit_begrenzen()
 	try:
 		payload = payload_erstellen()
 	except MesswertFehler as fehler:
@@ -247,7 +250,6 @@ def main():
 		print(json.dumps(payload, indent="\t", ensure_ascii=False))
 		return
 
-	sendeverzoegern()
 	senden(payload)
 
 

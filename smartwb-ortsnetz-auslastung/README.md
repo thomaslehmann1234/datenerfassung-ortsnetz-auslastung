@@ -73,7 +73,7 @@ Die Konfiguration steht im Block am Anfang von `ortsnetz_smartwb.py` oder wird p
 | `SMARTWB_HOST` | ja | IP-Adresse oder Hostname der Wallbox im Heimnetz, optional mit Port. Ist sie nicht gesetzt, bricht das Script ab |
 | `LATITUDE`, `LONGITUDE` | ja | Ungefährer Standort in Dezimalgrad, z. B. `52.52` und `13.40`. Sind sie nicht gesetzt, bricht das Script ab |
 | `PLANT_CAPACITY_KWP` | – | Installierte PV-Leistung in kWp (größer 0, höchstens 1000), `None` = nicht senden |
-| `SENDEZUFALL_S` | – | Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `30`, `0` = aus (nur im Script) |
+| `SENDEZUFALL_S` | – | Maximaler fester Sendeversatz pro Standort in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `30`, `0` = aus (nur im Script) |
 | `API_URL` | – | Endpunkt der Ortsnetz-Auslastung-API (nur im Script) |
 | `INTEGRATION_VERSION` | – | Kennung dieser Integration (nur im Script) |
 
@@ -104,7 +104,7 @@ Mit `--dry-run` werden die Werte abgerufen, geprüft und als Payload ausgegeben,
 	"l2_v": 231.85,
 	"l3_v": 232.07,
 	"smartmeter_model": "smartWB",
-	"integration_version": "smartwb-0.1.1"
+	"integration_version": "smartwb-0.1.2"
 }
 ```
 
@@ -117,10 +117,10 @@ crontab -e
 ```
 
 ```
-*/5 * * * * SMARTWB_HOST=192.168.1.50 LATITUDE=52.52 LONGITUDE=13.40 /usr/bin/timeout 60 /usr/bin/python3 /opt/ortsnetz-smartwb/ortsnetz_smartwb.py >> $HOME/ortsnetz-smartwb.log 2>&1
+*/5 * * * * SMARTWB_HOST=192.168.1.50 LATITUDE=52.52 LONGITUDE=13.40 /usr/bin/timeout 95 /usr/bin/python3 /opt/ortsnetz-smartwb/ortsnetz_smartwb.py >> $HOME/ortsnetz-smartwb.log 2>&1
 ```
 
-Das Script läuft alle fünf Minuten. Die API erwartet pro Messquelle ein Sendeintervall von 300 Sekunden, das Intervall also nicht verkürzen. `timeout 60` beendet einen hängenden Lauf nach 60 Sekunden, damit sich bei einer nicht antwortenden Wallbox keine Prozesse ansammeln. Zusätzlich bricht das Script selbst nach 60 Sekunden ab (`MAX_LAUFZEIT_S`). Alternativ stehen die Variablen als eigene Zeilen über dem Eintrag in der Crontab, zum Beispiel `LATITUDE=52.52`. Das cron-Beispiel gehört in die Crontab eines normalen, unprivilegierten Benutzers, nicht in die von root.
+Das Script läuft alle fünf Minuten. Die API erwartet pro Messquelle ein Sendeintervall von 300 Sekunden, das Intervall also nicht verkürzen. Der aus dem Standort berechnete Versatz von bis zu 30 Sekunden bleibt über die Aufrufe hinweg gleich. Für Messung und Upload stehen danach 60 Sekunden zur Verfügung (`MAX_LAUFZEIT_S`). `timeout 95` begrenzt den gesamten Lauf einschließlich Versatz und Reserve für den Prozessstart. Alternativ stehen die Variablen als eigene Zeilen über dem Eintrag in der Crontab, zum Beispiel `LATITUDE=52.52`. Das cron-Beispiel gehört in die Crontab eines normalen, unprivilegierten Benutzers, nicht in die von root.
 
 ## Betrieb per systemd-Timer
 
@@ -134,7 +134,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now ortsnetz-smartwb.timer
 ```
 
-Der Dienst läuft mit `DynamicUser=yes` als unprivilegierter, temporärer Benutzer und nicht als root. `TimeoutStartSec=60s` begrenzt die Laufzeit einer Messung. Pfade bei Bedarf an die eigene Installation anpassen. Ein anderer fester Benutzer ist über `User=` möglich, das Script bleibt dann trotzdem `root`-eigen.
+Der Dienst läuft mit `DynamicUser=yes` als unprivilegierter, temporärer Benutzer und nicht als root. `TimeoutStartSec=95s` begrenzt den gesamten Lauf einschließlich Versatz und Reserve für den Prozessstart. Bei einer bestehenden Installation die Dienstdatei aktualisieren und `sudo systemctl daemon-reload` ausführen. Pfade bei Bedarf an die eigene Installation anpassen. Ein anderer fester Benutzer ist über `User=` möglich, das Script bleibt dann trotzdem `root`-eigen.
 
 Kontrolle:
 

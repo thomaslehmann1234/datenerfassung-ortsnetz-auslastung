@@ -1,7 +1,7 @@
 // Shelly Pro 3EM / Pro 3EM-400 script for Ortsnetz-Auslastung.
 // https://www.ortsnetz-auslastung.de/
 // Authors: Thomas Lehmann / Juergen Gensicke
-// Version 0.1.3, 2026-11-13. Configure latitude and longitude before starting.
+// Version 0.1.4, 2026-12-27. Configure latitude and longitude before starting.
 // Samples stay in RAM; one measurement is sent after each five-minute interval.
 
 const log_c = 0;
@@ -12,8 +12,9 @@ let CONFIG = {
   longitude: null,
   capacity: null, // Optional installed PV capacity in kWp; null = omit.
   battery: null, // Optional usable battery capacity in kWh; null = omit.
+  sendPower: true, // Only for a device at the house connection; false = omit currents and power.
   smartmeterModel: "Shelly Pro 3EM",
-  version: "0.1.3",
+  version: "0.1.4",
   SendIntervalMs: 300000,
   PeakIntervalMs: 15000,
   PRO3EMCT: 120 // 120 for 120 A CTs, 400 for 400 A CTs.
@@ -107,6 +108,8 @@ function sendMeasurement() {
     return;
   }
 
+  // Only an explicit false disables it, so an older CONFIG block works as before.
+  let sendPower = CONFIG.sendPower !== false;
   let payload = {
     observed_at: new Date().toISOString(),
     latitude: CONFIG.latitude,
@@ -124,15 +127,15 @@ function sendMeasurement() {
       // Keep min <= avg <= max even with floating-point rounding errors.
       payload[phase + "_v_avg"] = Math.max(stats.min, Math.min(stats.max, rounded(stats.sum / stats.count)));
     }
-    if (validVoltage(voltages[index]) && validCurrent(currents[index])) {
+    if (sendPower && validVoltage(voltages[index]) && validCurrent(currents[index])) {
       payload[phase + "_a"] = currents[index];
     }
     if (payload.grid_frequency_hz === undefined && validVoltage(voltages[index]) && validFrequency(frequencies[index])) {
       payload.grid_frequency_hz = frequencies[index];
     }
   }
-  if (finiteNumber(em.total_act_power)) payload.grid_power_w = em.total_act_power;
-  if (finiteNumber(em.total_aprt_power) && em.total_aprt_power >= 0) payload.apparent_power_va = em.total_aprt_power;
+  if (sendPower && finiteNumber(em.total_act_power)) payload.grid_power_w = em.total_act_power;
+  if (sendPower && finiteNumber(em.total_aprt_power) && em.total_aprt_power >= 0) payload.apparent_power_va = em.total_aprt_power;
   if (finiteNumber(CONFIG.capacity) && CONFIG.capacity > 0 && CONFIG.capacity <= 1000) payload.plant_capacity_kwp = CONFIG.capacity;
   if (finiteNumber(CONFIG.battery) && CONFIG.battery >= 0 && CONFIG.battery <= 150) payload.battery_capacity = CONFIG.battery;
 

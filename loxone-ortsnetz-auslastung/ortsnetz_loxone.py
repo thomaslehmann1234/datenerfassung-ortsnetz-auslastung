@@ -52,7 +52,7 @@ LONGITUDE = None	# z. B. 13.40
 # Optional: installierte PV-Leistung in kWp, größer 0 und maximal 1000 (None = wird nicht übertragen);
 # muss gesetzt sein, wenn NAME_PV_PROGNOSE gesetzt ist
 PLANT_CAPACITY_KWP = None
-# Optional: nutzbare Kapazität des Batteriespeichers in kWh, größer 0 (None = wird nicht übertragen)
+# Optional: nutzbare Kapazität des Batteriespeichers in kWh, größer 0 und maximal 150 (None = wird nicht übertragen)
 BATTERY_CAPACITY_KWH = None
 
 # Bezeichnungen der Bausteine in Loxone Config. L1 muss gesetzt werden; L2 und L3 leer = einphasig (-1)
@@ -79,7 +79,7 @@ ABTAST_S = 10.0
 INTERVALL_S = 300
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "loxone-0.1.1"
+INTEGRATION_VERSION = "loxone-0.1.2"
 SMARTMETER_MODEL = "Loxone Miniserver"
 
 # =======================================================================
@@ -292,7 +292,7 @@ def payload_erstellen(proben, kennzahlen=False):
 		payload["plant_capacity_kwp"] = PLANT_CAPACITY_KWP
 	if BATTERY_CAPACITY_KWH is not None:
 		payload["battery_capacity"] = BATTERY_CAPACITY_KWH
-	payload["smartmeter_model"] = SMARTMETER_MODEL
+	payload["smartmeter_model"] = SMARTMETER_MODEL[:120]
 	payload["integration_version"] = INTEGRATION_VERSION
 	return payload
 
@@ -401,8 +401,8 @@ def konfiguration_pruefen():
 		raise SystemExit("FEHLER: PLANT_CAPACITY_KWP muss größer 0 und maximal 1000 sein.")
 	if NAME_PV_PROGNOSE and PLANT_CAPACITY_KWP is None:
 		raise SystemExit("FEHLER: NAME_PV_PROGNOSE braucht PLANT_CAPACITY_KWP (sonst lehnt die API die Messung mit 422 ab).")
-	if BATTERY_CAPACITY_KWH is not None and (zahl(BATTERY_CAPACITY_KWH) is None or not BATTERY_CAPACITY_KWH > 0):
-		raise SystemExit("FEHLER: BATTERY_CAPACITY_KWH muss größer 0 sein.")
+	if BATTERY_CAPACITY_KWH is not None and (zahl(BATTERY_CAPACITY_KWH) is None or not 0 < BATTERY_CAPACITY_KWH <= 150):
+		raise SystemExit("FEHLER: BATTERY_CAPACITY_KWH muss größer 0 und maximal 150 sein (kWh, nicht Wh).")
 	if not 1 <= ABTAST_S <= INTERVALL_S:
 		raise SystemExit("FEHLER: ABTAST_S muss zwischen 1 und INTERVALL_S liegen.")
 

@@ -385,7 +385,7 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(payload["grid_frequency_hz"], 50.02)
         self.assertEqual(payload["grid_power_w"], -4200.0)
         self.assertEqual(payload["battery_soc_percent"], 57)
-        self.assertEqual(payload["integration_version"], "e3dc-rscp-1.4")
+        self.assertEqual(payload["integration_version"], "e3dc-rscp-1.5")
         self.assertRegex(payload["observed_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
         self.assertNotIn("plant_capacity_kwp", payload)
         self.assertNotIn("battery_capacity", payload)
@@ -473,6 +473,14 @@ class PayloadTests(unittest.TestCase):
         with patcher:
             payload = protokollierter_lauf(dict(NETZ_ZAEHLER), fake)
         self.assertEqual(payload["battery_capacity"], 10.5, "Wh werden zu kWh")
+
+    def test_batteriekapazitaet_automatisch_ueber_150_kwh_fehlt_nur(self):
+        fake = FakeE3DC(frequenz=None, kapazitaet=200000)
+        patcher, zeilen = logfanger()
+        with patcher:
+            payload = protokollierter_lauf(dict(NETZ_ZAEHLER), fake)
+        self.assertNotIn("battery_capacity", payload)
+        self.assertEqual(payload["l1_v"], 230.15)
 
     def test_ohne_batterie(self):
         fake = FakeE3DC(frequenz=None, soc=None, kapazitaet=None)
@@ -932,11 +940,12 @@ class KonfigurationTests(unittest.TestCase):
                 MODULE.konfiguration_pruefen()
 
     def test_batteriekapazitaet_ausserhalb_bereich(self):
-        with patch.dict("os.environ", umgebung(BATTERY_CAPACITY_KWH="0"), clear=True):
-            MODULE.env_datei_laden()
-            MODULE.konfiguration_laden()
-            with self.assertRaises(MODULE.KonfigurationsFehler):
-                MODULE.konfiguration_pruefen()
+        for wert in ("0", "151"):
+            with self.subTest(wert=wert), patch.dict("os.environ", umgebung(BATTERY_CAPACITY_KWH=wert), clear=True):
+                MODULE.env_datei_laden()
+                MODULE.konfiguration_laden()
+                with self.assertRaises(MODULE.KonfigurationsFehler):
+                    MODULE.konfiguration_pruefen()
 
     def test_sendeintervall_zu_kurz(self):
         with patch.dict("os.environ", umgebung(SENDINTERVALL_S="60"), clear=True):
@@ -1033,7 +1042,7 @@ class KonfigurationTests(unittest.TestCase):
 class SendeTests(unittest.TestCase):
     payload = {"observed_at": "2026-09-15T08:00:00Z", "latitude": 48.1, "longitude": 11.7,
                "l1_v": 230.0, "l2_v": 230.0, "l3_v": 230.0,
-               "smartmeter_model": "E3DC Hauskraftwerk", "integration_version": "e3dc-rscp-1.4"}
+               "smartmeter_model": "E3DC Hauskraftwerk", "integration_version": "e3dc-rscp-1.5"}
 
     def status(self, code, text):
         with patch("urllib.request.urlopen", return_value=FakeAntwort(code, text)):

@@ -12,21 +12,21 @@ import http.client
 import json
 import math
 import os
-import random
 import socket
 import struct
 import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional, Tuple
 
 
-MAX_SEND_DELAY_S = 60  # maximale zufällige Wartezeit vor dem Senden in Sekunden; 0 = aus
+MAX_SEND_DELAY_S = 60  # maximaler fester Sendeversatz pro Standort in Sekunden; 0 = aus
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "alphaess-0.1.1"
+INTEGRATION_VERSION = "alphaess-0.1.2"
 REG_GRID_VOLTAGE = 0x0014  # A/B/C, uint16; meist 1 V, B3/B3-PLUS 0,1 V
 REG_GRID_FREQUENCY = 0x001A  # uint16, 0,01 Hz
 REG_GRID_POWER = 0x0021  # int32, 1 W; Bezug positiv
@@ -219,9 +219,10 @@ def collect_payload(config):
     return payload
 
 
-def wait_before_send():
-    """Wartet zufällig bis zu MAX_SEND_DELAY_S Sekunden, observed_at bleibt die Messzeit."""
-    delay = random.randint(0, MAX_SEND_DELAY_S)
+def wait_before_send(latitude, longitude):
+    """Bestimmt für denselben Standort in jedem Lauf denselben Sendeversatz."""
+    source = f"alphaess:{latitude:.6f},{longitude:.6f}"
+    delay = zlib.crc32(source.encode("ascii")) % (MAX_SEND_DELAY_S + 1)
     if delay:
         print(f"Sendeversatz: warte {delay} s, damit nicht alle Quellen gleichzeitig senden.", flush=True)
         time.sleep(delay)
@@ -248,11 +249,12 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Messwerte lesen, ohne API-Upload")
     args = parser.parse_args()
     try:
-        payload = collect_payload(load_config())
+        config = load_config()
+        payload = collect_payload(config)
         if args.dry_run:
             print(json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False))
         else:
-            wait_before_send()
+            wait_before_send(config.latitude, config.longitude)
             send_payload(payload)
     except (MeasurementError, OSError, urllib.error.URLError, http.client.HTTPException) as error:
         print(f"FEHLER: {error}", file=sys.stderr)

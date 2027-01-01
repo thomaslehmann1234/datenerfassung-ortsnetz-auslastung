@@ -41,7 +41,7 @@ Examples for such services are:
    weectl extension install ~/datenerfassung-ortsnetz-auslastung/weewx-ortsnetz-auslastung
    ```
    
-3) edit configuration in `skin.conf`
+3) edit configuration in `weewx.conf`
 
    Add the name of the measuring device to the key `smartmeter_model`
 
@@ -117,7 +117,7 @@ The configuration section in `weewx.conf` looks like this:
   so a longer archive interval also means less frequent uploads.
 * `log_url`: If set to `true` log data to send on syslog.
 * `smartmeter_model`: Set it to the name of the measuring device that
-  measures the grid voltages.
+  measures the grid voltages. `replace_me` is not sent.
 * `integration_version`: Normally you do **not** need this key. The 
   default is enough. Set it only, if you really know what you do.
 * `plant_capacity_kwp`: Set it to the name of the observation type that
@@ -125,21 +125,29 @@ The configuration section in `weewx.conf` looks like this:
   of the nominal power of the PV system in kWp (kilowatt peak).
 * `battery_capacity`: Set it ot the name of the observation type that
   provides the nominal capacity of the battery or set it to the value
-  of the nominal capacity of the battery in kWh (kilowatt-hours).
+  of the nominal capacity of the battery in kWh (kilowatt-hours), up
+  to 150.
 * `l1_v`, `l2_v`, `l3_v`: Names of the observation types of the grid
   voltages. Mandatory. If you have a one phase system, set `l2_v` and 
-  `l3_v` to `none`.
+  `l3_v` to `none`. A phase without a valid reading, for example 0 V,
+  is sent as `-1`, and a warning is logged.
 * `grid_frequency_hz`: Name of the observation type of the grid
   frequency. Optional. Set to `none` if your measuring device does not
   provide the frequency.
 * `pv_forecast_kwh`: Name of the observation type that provides a 
   forecast of the daily earnings. Optional. Default is not provided.
+  It is sent only if `plant_capacity_kwp` is known and the forecast is
+  not more than 10 kWh per kWp.
 * `emergency_power_active`: Name of the observation type that provides
   the information whether island mode (emergency power mode) is effective or not. 
   If the reading is a number, 0.0 means `false`, other than 0.0 means `true`.
   If `emergency_power_active` is set to `none` or missing, the field
   is not sent. In case of an E3/DC inverter, `epIslandDur` is the
   observation type to use.
+
+One value out of range would cause the API to reject the whole measurement.
+That's why such an optional value is left out and a warning is logged. The
+limits are described in [API.md](../API.md).
 
 ## Privacy
 
@@ -157,8 +165,8 @@ With WeeWX installed, run from the repository root:
 python -m unittest discover -s weewx-ortsnetz-auslastung -p 'test_*.py'
 ```
 
-The tests check dry-run behavior and the minimum upload interval without
-making network requests.
+The tests check dry-run behavior, the minimum upload interval, the data to
+send, and the handling of rejected uploads without making network requests.
 
 ## Links
 

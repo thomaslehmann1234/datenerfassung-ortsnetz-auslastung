@@ -65,9 +65,9 @@ Im Konfigurationsblock am Anfang des Scripts:
 | `GOODWE_QUELLE` | – | `meter` (Standard) oder `wechselrichter`, siehe oben |
 | `LATITUDE`, `LONGITUDE` | ja | Ungefährer Standort in Dezimalgrad, z. B. `52.52` und `13.40`. Sind sie nicht gesetzt, bricht das Script ab |
 | `PLANT_CAPACITY_KWP` | – | Installierte PV-Leistung in kWp (größer 0, höchstens 1000), `None` = nicht senden |
-| `BATTERY_CAPACITY_KWH` | – | Nutzbare Batteriekapazität in kWh (größer 0), `None` = nicht senden |
+| `BATTERY_CAPACITY_KWH` | – | Nutzbare Batteriekapazität in kWh (größer 0, höchstens 150), `None` = nicht senden |
 | `SMARTMETER_MODEL` | – | Hersteller und Modell des Zählers, z. B. `GoodWe GM3000`. `None` = `GoodWe Smart Meter` |
-| `SENDEZUFALL_S` | – | Maximale zufällige Wartezeit vor dem Senden in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `60`, `0` = aus |
+| `SENDEZUFALL_S` | – | Maximaler fester Sendeversatz pro Standort in Sekunden, damit nicht alle Quellen gleichzeitig senden, Standard `60`, `0` = aus |
 | `API_URL` | – | Endpunkt der Ortsnetz-Auslastung-API |
 | `INTEGRATION_VERSION` | – | Kennung dieser Integration |
 
@@ -99,7 +99,7 @@ Mit `--dry-run` werden die Werte abgerufen, geprüft und als Payload ausgegeben,
 	"l1_v": 228.9,
 	"l2_v": 229.8,
 	"l3_v": 230.2,
-	"integration_version": "goodwe-0.1.1",
+	"integration_version": "goodwe-0.1.2",
 	"grid_frequency_hz": 50.01,
 	"grid_power_w": 393.0,
 	"apparent_power_va": 825.0,

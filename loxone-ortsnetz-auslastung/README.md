@@ -54,8 +54,8 @@ Im Konfigurationsblock des Scripts oder per Environment-Variablen (diese haben V
 | `NAME_SOC` | Nein | Ladezustand des Speichers in % |
 | `NAME_PV_PROGNOSE` | Nein | Heutige PV-Gesamtprognose in kWh (z. B. ein Virtueller Eingang, den ein Prognosedienst befüllt); braucht `PLANT_CAPACITY_KWP`, ein Wert über 10 kWh je kWp wird nicht übertragen |
 | `PLANT_CAPACITY_KWP` | Nein | Installierte PV-Leistung in kWp; Pflicht mit `NAME_PV_PROGNOSE` |
-| `BATTERY_CAPACITY_KWH` | Nein | Nutzbare Kapazität des Batteriespeichers in kWh |
-| `SMARTMETER_MODEL` | Nein | Bezeichnung von Messgerät und Messort |
+| `BATTERY_CAPACITY_KWH` | Nein | Nutzbare Kapazität des Batteriespeichers in kWh, höchstens 150 |
+| `SMARTMETER_MODEL` | Nein | Bezeichnung von Messgerät und Messort, höchstens 120 Zeichen |
 | `ABTAST_S`, `INTERVALL_S` | Nein | Abtastung (Standard 10 s) und Sendeintervall (Standard 300 s) |
 
 Nicht gesetzte optionale Werte werden nicht übertragen. Die Netzleistung nur angeben, wenn sie wirklich am Hausanschluss gemessen wird, nicht die Leistung eines Wechselrichters.
