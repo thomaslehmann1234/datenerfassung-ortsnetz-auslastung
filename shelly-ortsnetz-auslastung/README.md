@@ -22,7 +22,7 @@ Der klassische Shelly 3EM (Gen1) kann keine Shelly Scripts ausführen und wird v
 4. Passe im Block `CONFIG` mindestens `latitude` und `longitude` an. Die API-Adresse kann normalerweise unverändert bleiben. Details weiter unten > Standortkoordinaten finden
 5. Speichere das Script, starte es und aktiviere **Run on startup**.
 
-Beim **Shelly Pro EM50** stehen die Einstellungen nicht im Block `CONFIG`, sondern in den ersten fünf Zeilen des Scripts ([Anleitung als PDF](pro-EM50-readme.pdf)). Ohne `la` und `lo` startet es nicht. Die Anlagengröße `ca` ist optional. Eine PV-Prognose für heute (`pp` weiter unten im Script, in kWh) wird nur gesendet, wenn `ca` gesetzt ist und sie höchstens 10 kWh je kWp beträgt.
+Beim **Shelly Pro EM50** stehen die Einstellungen am Anfang des Scripts ([Anleitung als PDF](pro-EM50-readme.pdf)). `la` (−90 bis 90) und `lo` (−180 bis 180) müssen als Zahlen eingetragen sein. Die Anlagengröße `ca` ist optional und muss größer als 0 und höchstens 1000 kWp sein. Die PV-Prognose für heute (`pp` weiter unten im Script, in kWh) braucht eine gültige Anlagengröße und darf zwischen 0 und 10 kWh je kWp liegen. Die Netzspannung wird auch bei fehlender oder ungültiger Frequenz übertragen. Die Frequenz wird nur im Bereich 45–55 Hz mitgesendet.
 
 ### Standortkoordinaten finden
 
