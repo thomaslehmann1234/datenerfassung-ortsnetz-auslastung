@@ -12,7 +12,7 @@ Im Dauerbetrieb liest das Script alle 10 Sekunden und sendet alle fünf Minuten 
 ```
 2. Der Miniserver liefert den Wert mit Einheit, zum Beispiel `"237.68 V"`; das Script übernimmt die Zahl am Anfang.
 3. Spannungen müssen zwischen 150 V und 300 V liegen, sonst wird die Probe verworfen. Ein optionaler Wert, der nicht gelesen werden kann oder nicht plausibel ist, fehlt nur in dieser Probe.
-4. Im Dauerbetrieb wird an jeder Fünf-Minuten-Grenze (:00, :05, ...) die letzte Probe als Messung gesendet, dazu `l1_v_min` / `l1_v_max` / `l1_v_avg` usw. über alle Proben des Intervalls. Ein Intervall ohne gültige Probe wird nicht gesendet.
+4. Im Dauerbetrieb wird alle fünf Minuten die letzte Probe als Messung gesendet (mit zufälligem Versatz je Start, damit nicht alle Quellen gleichzeitig senden), dazu `l1_v_min` / `l1_v_max` / `l1_v_avg` usw. über alle Proben des Intervalls. Ein Intervall ohne gültige Probe wird nicht gesendet.
 5. `observed_at` ist die Zeit der letzten Probe (UTC). Die Uhrzeit des Rechners muss stimmen (NTP).
 
 ## Voraussetzungen
@@ -54,8 +54,8 @@ Im Konfigurationsblock des Scripts oder per Environment-Variablen (diese haben V
 | `NAME_SOC` | Nein | Ladezustand des Speichers in % |
 | `NAME_PV_PROGNOSE` | Nein | Heutige PV-Gesamtprognose in kWh (z. B. ein Virtueller Eingang, den ein Prognosedienst befüllt); braucht `PLANT_CAPACITY_KWP`, ein Wert über 10 kWh je kWp wird nicht übertragen |
 | `PLANT_CAPACITY_KWP` | Nein | Installierte PV-Leistung in kWp; Pflicht mit `NAME_PV_PROGNOSE` |
-| `BATTERY_CAPACITY_KWH` | Nein | Nutzbare Kapazität des Batteriespeichers in kWh |
-| `SMARTMETER_MODEL` | Nein | Bezeichnung von Messgerät und Messort |
+| `BATTERY_CAPACITY_KWH` | Nein | Nutzbare Kapazität des Batteriespeichers in kWh, höchstens 150 |
+| `SMARTMETER_MODEL` | Nein | Bezeichnung von Messgerät und Messort, höchstens 120 Zeichen |
 | `ABTAST_S`, `INTERVALL_S` | Nein | Abtastung (Standard 10 s) und Sendeintervall (Standard 300 s) |
 
 Nicht gesetzte optionale Werte werden nicht übertragen. Die Netzleistung nur angeben, wenn sie wirklich am Hausanschluss gemessen wird, nicht die Leistung eines Wechselrichters.

@@ -26,8 +26,10 @@ import json
 import os
 import signal
 import sys
+import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 
 # ============================ Konfiguration ============================
@@ -47,12 +49,16 @@ LONGITUDE = None	# z. B. 13.40
 PLANT_CAPACITY_KWP = None	# z. B. 9.8
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "smartwb-0.1.0"
+INTEGRATION_VERSION = "smartwb-0.1.2"
 SMARTMETER_MODEL = "smartWB"
 
 # Maximale Gesamtlaufzeit eines Aufrufs in Sekunden. Die HTTP-Timeouts begrenzen nur einzelne
 # Netzwerkoperationen, langsam weiter eintreffende Daten würden den Prozess sonst beliebig lange offenhalten.
 MAX_LAUFZEIT_S = 60
+
+# Maximaler fester Sendeversatz pro Standort in Sekunden, damit nicht alle Quellen gleichzeitig senden (0 = aus).
+# Die Wartezeit liegt vor dem 60-Sekunden-Messbudget. Bei mehr als 30 s die äußeren Timeouts anpassen.
+SENDEZUFALL_S = 30
 
 # =======================================================================
 
@@ -188,6 +194,15 @@ def payload_erstellen():
 	return payload
 
 
+def sendeverzoegern():
+	"""Bestimmt für denselben Standort in jedem Lauf denselben Versatz."""
+	quelle = f"smartwb:{LATITUDE:.6f},{LONGITUDE:.6f}"
+	wartezeit = zlib.crc32(quelle.encode("ascii")) % (SENDEZUFALL_S + 1)
+	if wartezeit:
+		log(f"Sendeversatz: warte {wartezeit} s, damit nicht alle Quellen gleichzeitig senden.")
+		time.sleep(wartezeit)
+
+
 def senden(payload):
 	anfrage = urllib.request.Request(
 		API_URL,
@@ -221,9 +236,11 @@ def main():
 	if any(argument != "--dry-run" for argument in argumente):
 		raise SystemExit(f"Aufruf: {sys.argv[0]} [--dry-run]")
 
-	laufzeit_begrenzen()
 	konfiguration_laden()
 	konfiguration_pruefen()
+	if "--dry-run" not in argumente:
+		sendeverzoegern()
+	laufzeit_begrenzen()
 	try:
 		payload = payload_erstellen()
 	except MesswertFehler as fehler:

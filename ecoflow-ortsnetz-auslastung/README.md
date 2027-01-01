@@ -8,7 +8,7 @@ Zusätzlich zum aktuellen Wert werden Minimum, Maximum und Mittelwert jeder Phas
 
 - EcoFlow Smart Meter, in der EcoFlow-App eingerichtet
 - ioBroker mit Adapter **ecoflow-mqtt**, Smart Meter dort konfiguriert (Gerätetyp „EF smartmeter“, Seriennummer aus der App)
-- ioBroker mit Adapter **JavaScript** ab Version 7.9.0
+- ioBroker mit Adapter **JavaScript** ab Version 7.9.2
 - Internetzugang des ioBroker-Hosts
 
 Die Daten des Smart Meters laufen über die EcoFlow-Cloud. Eine lokale Schnittstelle wird nicht benötigt.
@@ -29,12 +29,12 @@ Getestet mit ecoflow-mqtt 1.4.9.
 1. Im ioBroker-Admin unter **Objekte** prüfen, ob die Datenpunkte oben vorhanden sind und Werte liefern.
 2. Unter **Skripte** ein neues JavaScript-Script erstellen und den Inhalt von [ortsnetz-auslastung-ecoflow.js](ortsnetz-auslastung-ecoflow.js) einfügen.
 3. Im `CONFIG`-Block anpassen:
-   - `latitude` und `longitude`, auf 2–3 Nachkommastellen gerundet
+   - `latitude` und `longitude`, bei Bedarf leicht versetzt oder auf 3 Nachkommastellen gerundet
    - `SERIENNUMMER` in `meterBase` durch die Seriennummer des Smart Meters ersetzen
    - optional `plantCapacityKwp`
 4. Für den ersten Lauf `debug: true` setzen und das Script starten. Im Log muss eine Zeile mit `"accepted":true` erscheinen. Danach `debug: false` setzen.
 
-Das Script sendet sofort nach dem Start und danach alle fünf Minuten.
+Das Script sendet sofort nach dem Start und danach alle fünf Minuten, gerechnet ab dem Start. So senden nicht alle Installationen in derselben Sekunde.
 
 Koordinaten lassen sich mit [OpenStreetMap](https://www.openstreetmap.org/) bestimmen: Standort suchen, Rechtsklick auf die Karte und **„Abfrage starten“** wählen.
 

@@ -102,7 +102,7 @@ LONGITUDE="X.XXX"
 upsc -l
 ```
 
-Bei den Koordinaten muss nicht zwingend die exakte Hausposition verwendet werden. Für die Ortsnetz-Auswertung kann eine leicht gerundete Position sinnvoll sein. Solange hier keine Dezimalzahlen stehen, sendet das Script nichts und schreibt den Grund ins Log.
+Bei den Koordinaten genügt eine leicht gerundete Position. Breitengrade von −90 bis 90 und Längengrade von −180 bis 180 sind gültig. Dezimalstellen mit Punkt und ohne führende Nullen im Ganzzahlteil eintragen, etwa `5.123` statt `05.123`. Ungültige Eingaben werden protokolliert und blockieren den Upload.
 
 ## Manueller Test
 
@@ -111,6 +111,8 @@ Vor der Einrichtung von Cron sollte das Script einmal manuell ausgeführt werden
 ```bash
 /share/Public/ortsnetz-ups.sh
 ```
+
+Vor dem Senden wartet das Script bis zu 60 Sekunden. Der aus dem Standort berechnete Versatz bleibt über die Aufrufe hinweg gleich (`SENDEZUFALL_S`, `0` = aus).
 
 Danach das Log prüfen:
 

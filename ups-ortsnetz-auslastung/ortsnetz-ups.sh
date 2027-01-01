@@ -55,6 +55,10 @@ API_URL="https://www.ortsnetz-auslastung.de/v1/measurements"
 # Lokale Logdatei
 LOG="/share/Public/ortsnetz-ups.log"
 
+# Maximaler fester Sendeversatz pro Standort in Sekunden,
+# damit nicht alle Quellen gleichzeitig senden (0 = aus)
+SENDEZUFALL_S=60
+
 
 # ------------------------------------------------------------
 # Messwerte aus NUT lesen
@@ -63,15 +67,18 @@ LOG="/share/Public/ortsnetz-ups.log"
 # Zeitstempel in UTC / ISO 8601
 TIMESTAMP="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
-# Ohne eigene Koordinaten wird nichts gesendet
-for KOORDINATE in "$LATITUDE" "$LONGITUDE"; do
-    case "$KOORDINATE" in
-        ''|*[!0-9.-]*)
-            echo "$TIMESTAMP invalid_coordinate=\"$KOORDINATE\" LATITUDE und LONGITUDE im Script als Dezimalzahl eintragen" | tee -a "$LOG" >&2
-            exit 1
-            ;;
-    esac
-done
+# Koordinaten werden direkt als JSON-Zahlen eingesetzt.
+valid_coordinate() {
+    LC_ALL=C ORTSNETZ_COORDINATE="$1" awk -v limit="$2" 'BEGIN {
+        value = ENVIRON["ORTSNETZ_COORDINATE"]
+        exit !(value ~ /^-?(0|[1-9][0-9]*)([.][0-9]+)?$/ && value >= -limit && value <= limit)
+    }'
+}
+
+if ! valid_coordinate "$LATITUDE" 90 || ! valid_coordinate "$LONGITUDE" 180; then
+    echo "$TIMESTAMP invalid_coordinate LATITUDE (-90 bis 90) und LONGITUDE (-180 bis 180) als Dezimalzahlen eintragen" | tee -a "$LOG" >&2
+    exit 1
+fi
 
 if ! VOLTAGE="$(upsc "$UPS_NAME" input.voltage 2>/dev/null)"; then
     echo "$TIMESTAMP upsc_failed metric=input.voltage" >> "$LOG"
@@ -128,7 +135,7 @@ PAYLOAD=$(cat <<EOF
   "l2_v": -1,
   "l3_v": -1,
   "smartmeter_model": "NUT-connected UPS",
-  "integration_version": "nut-shell-0.2"
+  "integration_version": "nut-shell-0.4"
 }
 EOF
 )
@@ -137,6 +144,13 @@ EOF
 # ------------------------------------------------------------
 # Messwert übertragen
 # ------------------------------------------------------------
+
+# cksum berechnet für denselben Standort bei jedem Aufruf denselben Versatz.
+if [ "$SENDEZUFALL_S" -gt 0 ]; then
+    CHECKSUM=$(printf '%s\n' "nut:$LATITUDE,$LONGITUDE" | cksum)
+    CHECKSUM=${CHECKSUM%% *}
+    sleep "$((CHECKSUM % (SENDEZUFALL_S + 1)))"
+fi
 
 TMP_RESPONSE="/tmp/ortsnetz-response.$$"
 

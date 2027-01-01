@@ -90,8 +90,9 @@ function sendMeasurement() {
 	};
 }
 
-if (CONFIG.latitude === null || CONFIG.longitude === null) {
-  console.log("Ortsnetz: configure latitude and longitude before starting");
+if (typeof CONFIG.latitude !== "number" || !(CONFIG.latitude >= -90 && CONFIG.latitude <= 90) ||
+    typeof CONFIG.longitude !== "number" || !(CONFIG.longitude >= -180 && CONFIG.longitude <= 180)) {
+  console.log("Ortsnetz: configure numeric latitude (-90 to 90) and longitude (-180 to 180)");
 } else {
   sendMeasurement();
   Timer.set(CONFIG.intervalMs, true, sendMeasurement);

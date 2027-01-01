@@ -31,11 +31,12 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 
 # ============================ Konfiguration ============================
 
-# Alle Werte dieses Blocks außer API_URL und INTEGRATION_VERSION können auch als
+# Alle Werte dieses Blocks außer SENDEZUFALL_S, API_URL und INTEGRATION_VERSION können auch als
 # gleichnamige Environment-Variablen gesetzt werden, diese haben Vorrang vor den Werten hier
 
 # IP-Adresse oder Hostname des GoodWe-Wechselrichters, muss gesetzt werden
@@ -61,8 +62,11 @@ BATTERY_CAPACITY_KWH = None	# z. B. 10.2
 # Optional: Hersteller und Modell des Zählers, z. B. "GoodWe GM3000" (None = automatisch)
 SMARTMETER_MODEL = None
 
+# Maximaler fester Sendeversatz pro Standort in Sekunden, damit nicht alle Quellen gleichzeitig senden (0 = aus)
+SENDEZUFALL_S = 60
+
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-INTEGRATION_VERSION = "goodwe-0.1.0"
+INTEGRATION_VERSION = "goodwe-0.1.2"
 
 # =======================================================================
 
@@ -316,8 +320,8 @@ def konfiguration_pruefen():
 		raise SystemExit("FEHLER: LATITUDE muss zwischen -90 und 90, LONGITUDE zwischen -180 und 180 liegen.")
 	if PLANT_CAPACITY_KWP is not None and (zahl(PLANT_CAPACITY_KWP) is None or not 0 < PLANT_CAPACITY_KWP <= 1000):
 		raise SystemExit("FEHLER: PLANT_CAPACITY_KWP muss größer 0 und maximal 1000 sein.")
-	if BATTERY_CAPACITY_KWH is not None and (zahl(BATTERY_CAPACITY_KWH) is None or not BATTERY_CAPACITY_KWH > 0):
-		raise SystemExit("FEHLER: BATTERY_CAPACITY_KWH muss größer 0 sein.")
+	if BATTERY_CAPACITY_KWH is not None and (zahl(BATTERY_CAPACITY_KWH) is None or not 0 < BATTERY_CAPACITY_KWH <= 150):
+		raise SystemExit("FEHLER: BATTERY_CAPACITY_KWH muss größer 0 und maximal 150 sein (kWh, nicht Wh).")
 
 
 def payload_erstellen():
@@ -359,6 +363,15 @@ def payload_erstellen():
 		payload["smartmeter_model"] = f"GoodWe {modell}"[:120]
 
 	return payload
+
+
+def sendeverzoegern():
+	"""Bestimmt für denselben Standort in jedem Lauf denselben Versatz."""
+	quelle = f"goodwe:{LATITUDE:.6f},{LONGITUDE:.6f}"
+	wartezeit = zlib.crc32(quelle.encode("ascii")) % (SENDEZUFALL_S + 1)
+	if wartezeit:
+		log(f"Sendeversatz: warte {wartezeit} s, damit nicht alle Quellen gleichzeitig senden.")
+		time.sleep(wartezeit)
 
 
 def senden(payload):
@@ -409,6 +422,7 @@ def main():
 		print(json.dumps(payload, indent="\t", ensure_ascii=False))
 		return
 
+	sendeverzoegern()
 	senden(payload)
 
 

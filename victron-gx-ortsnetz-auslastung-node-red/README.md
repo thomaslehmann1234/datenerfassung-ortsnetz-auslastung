@@ -75,8 +75,8 @@ Koordinaten lassen sich über [OpenStreetMap](https://www.openstreetmap.org/) be
 - Spannungen werden nur zwischen **150 und 300 V** akzeptiert und auf 0,1 V gerundet, sonst als `-1` übertragen.
 - Die Frequenz wird nur bei **45–55 Hz** mitgesendet und auf 0,01 Hz gerundet.
 - Werte, die länger als `MAX_AGE_MS` (Standard 60 s) nicht aktualisiert wurden, gelten als ungültig, zum Beispiel wenn ein Gerät getrennt wurde.
-- Ohne `LATITUDE` und `LONGITUDE` wird nichts gesendet.
-- `PLANT_KWP` und `PV_FORECAST_KWH` werden nur übertragen, wenn sie gesetzt sind. Die Prognose braucht `PLANT_KWP` und darf höchstens 10 kWh je kWp betragen, sonst wird sie weggelassen.
+- `LATITUDE` und `LONGITUDE` müssen Zahlen im Bereich −90 bis 90 bzw. −180 bis 180 sein.
+- `PLANT_KWP` wird bei Werten größer 0 bis einschließlich 1000 kWp übertragen. Die Prognose braucht eine gültige Anlagengröße und darf höchstens 10 kWh je kWp betragen. Ungültige Zusatzwerte werden weggelassen.
 - Als `integration_version` wird `venus-nodered-0.1.1` gesendet.
 
 ## Kontrolle im Betrieb

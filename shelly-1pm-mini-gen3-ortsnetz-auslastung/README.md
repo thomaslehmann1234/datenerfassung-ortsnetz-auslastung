@@ -23,7 +23,7 @@
 1. **Shelly 1PM Mini Gen3** mit aktueller Firmware und aktiviertem Scripting.
 2. **Internetzugang** für den Shelly (für den HTTPS-Versand an `ortsnetz-auslastung.de`).
 3. **Aktive Zeitsynchronisation (NTP):** Das Skript erzeugt einen ISO-8601-UTC-Zeitstempel (`new Date().toISOString()`). Ohne gültige Systemzeit lehnt die API die Messwerte ab.
-4. **Eigene Koordinaten:** Breitengrad (`latitude`) und Längengrad (`longitude`) des Messstandorts (aus Datenschutzgründen empfiehlt sich eine Rundung auf 2 bis 4 Nachkommastellen).
+4. **Eigene Koordinaten:** Breitengrad (`latitude`) und Längengrad (`longitude`) des Messstandorts (aus Datenschutzgründen empfiehlt sich ein leicht versetzter Punkt oder eine Rundung auf 3 bis 4 Nachkommastellen).
 
 ---
 

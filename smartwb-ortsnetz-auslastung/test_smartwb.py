@@ -54,7 +54,7 @@ class PayloadTests(unittest.TestCase):
         payload = self.payload(BEISPIEL)
         self.assertEqual((payload["l1_v"], payload["l2_v"], payload["l3_v"]), (228.28, 231.85, 232.07))
         self.assertEqual(payload["smartmeter_model"], "smartWB")
-        self.assertEqual(payload["integration_version"], "smartwb-0.1.0")
+        self.assertEqual(payload["integration_version"], "smartwb-0.1.2")
         self.assertNotIn("grid_frequency_hz", payload)
         self.assertNotIn("plant_capacity_kwp", payload)
         self.assertRegex(payload["observed_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -99,6 +99,31 @@ class LaufzeitTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as fehler:
             time.sleep(3)
         self.assertIn("Maximale Laufzeit", str(fehler.exception))
+
+
+class SendeversatzTests(unittest.TestCase):
+    def ablauf(self, *argumente):
+        """Zeichnet Wartezeit, Start des Messbudgets, Messung und Upload auf."""
+        schritte = []
+        with patch.object(MODULE.sys, "argv", ["script", *argumente]), patch.multiple(
+            MODULE,
+            LATITUDE=52.52,
+            LONGITUDE=13.4,
+            konfiguration_laden=lambda: None,
+            konfiguration_pruefen=lambda: None,
+            laufzeit_begrenzen=lambda: schritte.append("Messbudget starten"),
+            payload_erstellen=lambda: schritte.append("messen"),
+            senden=lambda payload: schritte.append("senden"),
+            log=lambda text: None,
+        ), patch.object(MODULE.zlib, "crc32", return_value=30), patch.object(
+            MODULE.time, "sleep", side_effect=schritte.append
+        ), patch("builtins.print"):
+            MODULE.main()
+        return schritte
+
+    def test_warten_erfolgt_vor_dem_messbudget_und_nicht_bei_dry_run(self):
+        self.assertEqual(self.ablauf(), [30, "Messbudget starten", "messen", "senden"])
+        self.assertEqual(self.ablauf("--dry-run"), ["Messbudget starten", "messen"])
 
 
 class EinstellungTests(unittest.TestCase):

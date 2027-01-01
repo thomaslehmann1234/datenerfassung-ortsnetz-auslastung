@@ -51,6 +51,7 @@ Jeder Messwert wird einzeln geprüft. Übernommen wird er nur, wenn der Sensor e
 | --- | --- |
 | Phase `unavailable`, `unknown`, `0 V` oder veraltet | `-1` für diese Phase |
 | Frequenz fehlt, ungültig oder veraltet | Feld `grid_frequency_hz` entfällt |
+| Zusatzfeld aus `optional_fields` ist leer, `unavailable` oder `unknown`, Prognose ist keine Zahl | dieses Zusatzfeld entfällt |
 | Keine einzige gültige Phase (z.B. nachts alle Mikrowechselrichter aus) | nichts; Warnung im System Log |
 
 Die Altersprüfung verhindert, dass ein abgeschalteter Mikrowechselrichter morgens und abends seinen letzten Wert weiter liefert. Meldet eine Integration unveränderte Werte nicht neu und gilt deshalb fälschlich als veraltet, schaltet `max_age_minutes: 0` die Prüfung ab.
@@ -91,4 +92,4 @@ Mehrere Sensoren werden als Kommata-Liste addiert (Ost und West je Teilanlage). 
 
 ## Tests
 
-Mit installiertem Home Assistant und PyYAML prüft `python3 test_templates.py` die beiden YAML-Dateien gegen die Home-Assistant-Schemas und kontrolliert, dass Definition und Aufruf denselben Aktionsnamen verwenden.
+Mit installiertem Home Assistant und PyYAML prüft `python3 test_templates.py` die beiden YAML-Dateien gegen die Home-Assistant-Schemas und kontrolliert, dass Definition und Aufruf denselben Aktionsnamen verwenden und dass nicht verfügbare Zusatzfelder wegfallen.

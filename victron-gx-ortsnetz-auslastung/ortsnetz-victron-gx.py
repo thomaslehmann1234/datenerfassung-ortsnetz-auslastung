@@ -25,20 +25,21 @@ from datetime import datetime, timezone
 import dbus
 
 # ---------------- Konfiguration ----------------
-LATITUDE = 52.520008
-LONGITUDE = 13.404954
+LATITUDE = None             # Pflicht, z. B. 52.520008
+LONGITUDE = None            # Pflicht, z. B. 13.404954
 # Optional: Nur die tatsächliche installierte PV-Leistung in kWp eintragen.
 # Bei unbekannter Anlagengröße oder ohne PV-Anlage None lassen; der Wert wird dann nicht übertragen.
 PLANT_KWP = None
-PV_FORECAST_KWH = None      # optional, z. B. 24.5
+PV_FORECAST_KWH = None      # optional, z. B. 24.5; nur mit PLANT_KWP, täglich zu aktualisieren
 SMARTMETER_MODEL = "Victron GX"
-INTERVAL_S = 300            # alle 5 Minuten
+INTERVAL_S = 300            # alle 5 Minuten (Minimum 300)
 # -----------------------------------------------
 
 API_URL = "https://www.ortsnetz-auslastung.de/v1/measurements"
-VERSION = "venus-dbus-0.1.2"
+VERSION = "venus-dbus-0.1.3"
 
 bus = dbus.SystemBus()
+seen_phases = set()         # seit dem Start gemessene Phasen
 
 
 def log(msg):
@@ -74,30 +75,46 @@ def valid_forecast(v):
     return round(v, 2) if isinstance(v, (int, float)) and 0 <= v <= 100000 else None
 
 
+def valid_plant_capacity(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        capacity = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return capacity if 0 < capacity <= 1000 else None
+
+
 def read_values():
     svc = find_service("com.victronenergy.grid.")
     if svc:
         volts = [get(svc, f"/Ac/L{i}/Voltage") for i in (1, 2, 3)]
         freq = get(svc, "/Ac/Frequency")
-        if valid_v(volts[0]) != -1:
+        if any(valid_v(v) != -1 for v in volts):
             return svc, volts, freq
 
     svc = find_service("com.victronenergy.vebus.")
     if svc:
         volts = [get(svc, f"/Ac/ActiveIn/L{i}/V") for i in (1, 2, 3)]
         freq = get(svc, "/Ac/ActiveIn/L1/F")
-        if valid_v(volts[0]) != -1:
+        if any(valid_v(v) != -1 for v in volts):
             return svc, volts, freq
 
     return None, [None, None, None], None
 
 
 def send_once():
+    """Misst und sendet einmal; liefert True, wenn die API die Messung angenommen hat."""
     svc, volts, freq = read_values()
-    l1, l2, l3 = (valid_v(v) for v in volts)
-    if l1 == -1:
-        log(f"Keine gültige L1-Spannung (Quelle: {svc or 'keine gefunden'}) – übersprungen")
-        return
+    l1, l2, l3 = phases = [valid_v(v) for v in volts]
+    missing = [f"L{i}" for i, v in enumerate(phases, 1) if v == -1]
+    if len(missing) == 3:
+        log(f"Keine gültige Spannung (Quelle: {svc or 'keine gefunden'}) – übersprungen")
+        return False
+    # Einphasige Anlagen liefern nur eine Phase. Bei mehreren ist eine fehlende Phase ein Ausfall.
+    seen_phases.update(i for i, v in enumerate(phases, 1) if v != -1)
+    if missing and len(seen_phases) > 1:
+        log(f"Warnung: {', '.join(missing)} ohne gültige Spannung, wird als -1 gesendet")
 
     payload = {
         "observed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -111,11 +128,18 @@ def send_once():
     }
     if freq is not None and 45 <= freq <= 55:
         payload["grid_frequency_hz"] = round(freq, 2)
-    if PLANT_KWP:
-        payload["plant_capacity_kwp"] = PLANT_KWP
+    capacity = valid_plant_capacity(PLANT_KWP)
+    if capacity is not None:
+        payload["plant_capacity_kwp"] = capacity
+    elif PLANT_KWP is not None:
+        log("PLANT_KWP muss größer als 0 und höchstens 1000 sein, Anlagengröße nicht gesendet")
     forecast = valid_forecast(PV_FORECAST_KWH)
     if forecast is not None:
-        payload["pv_forecast_kwh"] = forecast
+        # Die API prüft die Anlagengröße aus dem Payload.
+        if capacity is not None and forecast / capacity <= 10:
+            payload["pv_forecast_kwh"] = forecast
+        else:
+            log("PV_FORECAST_KWH braucht PLANT_KWP und höchstens 10 kWh je kWp, Prognose nicht gesendet")
 
     req = urllib.request.Request(
         API_URL,
@@ -129,19 +153,31 @@ def send_once():
             overall = body.get("status", {}).get("overall", "?")
             log(f"OK ({svc}): L1={l1} L2={l2} L3={l3} V, "
                 f"f={payload.get('grid_frequency_hz', '-')} Hz -> {overall}")
+            return True
     except urllib.error.HTTPError as e:
         log(f"HTTP {e.code}: {e.read().decode(errors='replace')}")
     except Exception as e:
         log(f"Übertragung fehlgeschlagen: {e}")
+    return False
+
+
+def main():
+    if LATITUDE is None or LONGITUDE is None:
+        log("Bitte LATITUDE und LONGITUDE im Konfigurationsblock eintragen")
+        return 2
+    while True:
+        try:
+            ok = send_once()
+        except Exception as e:  # z. B. D-Bus-Fehler oder abgebrochene HTTP-Antwort
+            log(f"Fehler: {e!r}")
+            ok = False
+        if "--once" in sys.argv:
+            return 0 if ok else 1
+        time.sleep(max(300, INTERVAL_S))
 
 
 if __name__ == "__main__":
-    if "--once" in sys.argv:
-        send_once()
-        sys.exit(0)
-    while True:
-        send_once()
-        time.sleep(INTERVAL_S)
+    sys.exit(main())
 
 # ---------------------------------------------------------------------------
 # Autostart (überlebt Firmware-Updates, weil alles unter /data liegt):

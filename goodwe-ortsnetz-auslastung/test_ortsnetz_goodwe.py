@@ -80,7 +80,7 @@ class PayloadTests(unittest.TestCase):
 		self.assertEqual((payload["l1_a"], payload["l2_a"], payload["l3_a"]), (2.9, 6.7, 3.9))
 		self.assertEqual(payload["battery_soc_percent"], 83.0)
 		self.assertEqual(payload["smartmeter_model"], "GoodWe Smart Meter")
-		self.assertEqual(payload["integration_version"], "goodwe-0.1.0")
+		self.assertEqual(payload["integration_version"], "goodwe-0.1.2")
 		self.assertNotIn("plant_capacity_kwp", payload)
 		self.assertNotIn("battery_capacity", payload)
 		self.assertRegex(payload["observed_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
@@ -153,6 +153,15 @@ class PayloadTests(unittest.TestCase):
 		with patch.object(MODULE, "log"):
 			self.assertNotIn("battery_soc_percent", self.payload(register))
 
+	def test_batteriekapazitaet_ueber_150_kwh_bricht_ab(self):
+		with patch.multiple(MODULE, GOODWE_HOST="x", LATITUDE=52.52, LONGITUDE=13.4):
+			for wert in (0, 151, 10200):
+				with self.subTest(wert=wert), patch.object(MODULE, "BATTERY_CAPACITY_KWH", wert):
+					with self.assertRaisesRegex(SystemExit, "maximal 150"):
+						MODULE.konfiguration_pruefen()
+			with patch.object(MODULE, "BATTERY_CAPACITY_KWH", 150):
+				MODULE.konfiguration_pruefen()
+
 	def test_statische_angaben(self):
 		payload = self.payload(
 			beispiel_register(), PLANT_CAPACITY_KWP=9.8, BATTERY_CAPACITY_KWH=10.2, SMARTMETER_MODEL="GoodWe GM3000"
@@ -166,6 +175,30 @@ class PayloadTests(unittest.TestCase):
 		for i, wert in enumerate(b"SERIAL12345678XY"[::2]):
 			register[35003 + i] = wert
 		self.assertNotIn("SERIAL", str(self.payload(register)))
+
+
+class SendeversatzTests(unittest.TestCase):
+	def ablauf(self, *argumente):
+		"""Ruft main() auf und liefert die Reihenfolge von Messen, Warten und Senden."""
+		schritte = []
+		with patch.object(MODULE.sys, "argv", ["script", *argumente]), patch.multiple(
+			MODULE,
+			LATITUDE=52.52,
+			LONGITUDE=13.4,
+			konfiguration_laden=lambda: None,
+			konfiguration_pruefen=lambda: None,
+			payload_erstellen=lambda: schritte.append("messen"),
+			senden=lambda payload: schritte.append("senden"),
+			log=lambda text: None,
+		), patch.object(MODULE.zlib, "crc32", return_value=20), patch.object(
+			MODULE.time, "sleep", side_effect=schritte.append
+		), patch("builtins.print"):
+			MODULE.main()
+		return schritte
+
+	def test_warten_nach_dem_messen_und_nicht_bei_dry_run(self):
+		self.assertEqual(self.ablauf(), ["messen", 20, "senden"])
+		self.assertEqual(self.ablauf("--dry-run"), ["messen"])
 
 
 class ModbusTests(unittest.TestCase):

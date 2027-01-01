@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# Maximale Laufzeit je Messung
-TimeoutStartSec=60s
+# Bis zu 30 s Sendeversatz, 60 s für Messung und Upload und Reserve für den Prozessstart.
+TimeoutStartSec=95s
 EnvironmentFile=/etc/ortsnetz-smartwb.env
 ExecStart=/usr/bin/python3 /opt/ortsnetz-smartwb/ortsnetz_smartwb.py
 

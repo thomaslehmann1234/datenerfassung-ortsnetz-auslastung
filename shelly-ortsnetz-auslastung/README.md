@@ -1,6 +1,6 @@
 # Ortsnetz-Auslastung für Shelly Pro 3EM
 
-Ein Shelly-Script, das die drei Netzspannungen eines Shelly Pro 3EM oder Pro 3EM-400 direkt an die Ortsnetz-Auslastung-API überträgt. Es sendet sofort nach dem Start und danach alle fünf Minuten.
+Ein Shelly-Script, das die drei Netzspannungen sowie (abschaltbar) Ströme und Leistung eines Shelly Pro 3EM oder Pro 3EM-400 direkt an die Ortsnetz-Auslastung-API überträgt. Es sendet zum ersten Mal fünf Minuten nach dem Start und danach alle fünf Minuten.
 
 Es gibt keine Cloud-Abhängigkeit, keine lokale Datenhaltung und keine Wiederholungslogik: Ist die API einmal nicht erreichbar, erfolgt der nächste Versuch regulär fünf Minuten später.
 
@@ -57,13 +57,32 @@ Je nach Script werden `em:0`, `switch:0` oder `PM1:0` ausgelesen:
 
 Es überträgt nur Spannungen zwischen 150 und 300 V. Die Frequenz wird nur gesendet, wenn sie zwischen 45 und 55 Hz liegt.
 
+### Alle Felder des Pro-3EM-Scripts
+
+| Feld | Shelly-Wert | Bemerkung |
+| --- | --- | --- |
+| `observed_at` | Uhrzeit | Zeitpunkt der Messung |
+| `latitude`, `longitude` | | aus `CONFIG` |
+| `smartmeter_model`, `integration_version` | | Gerätebezeichnung aus `CONFIG` und Script-Version |
+| `l1_v`, `l2_v`, `l3_v` | `a_voltage`, `b_voltage`, `c_voltage` | `-1` für eine Phase ohne gültigen Wert |
+| `l1_v_min`, `l1_v_max`, `l1_v_avg` (ebenso L2 und L3) | wie oben | aus Messungen alle 15 Sekunden seit der letzten Übertragung |
+| `grid_frequency_hz` | `a_freq`, sonst `b_freq` oder `c_freq` | |
+| `l1_a`, `l2_a`, `l3_a` | `a_current`, `b_current`, `c_current` | abschaltbar mit `sendPower` |
+| `grid_power_w` | `total_act_power` | Wirkleistung aller Phasen, positiv = Bezug, negativ = Einspeisung; abschaltbar mit `sendPower` |
+| `apparent_power_va` | `total_aprt_power` | Scheinleistung aller Phasen; abschaltbar mit `sendPower` |
+| `plant_capacity_kwp`, `battery_capacity` | | nur wenn `capacity` oder `battery` in `CONFIG` eingetragen ist |
+
+Die API versteht Ströme und Leistung als Werte des Hausanschlusses. Der Pro 3EM muss sie also direkt am Hausanschluss messen. Misst er etwas anderes, zum Beispiel nur Wechselrichter, Wärmepumpe oder Wallbox, im `CONFIG`-Block `sendPower: false` setzen. Die Spannungen sind davon nicht betroffen.
+
 ## Prüfung
 
-Nach dem Start sollte die Shelly-Konsole keine Fehlermeldung ausgeben. Ein Messpunkt erscheint sofort in der Ortsnetz-Karte; die Live-Karte kann bis zu 15 Minuten benötigen. Bei HTTP-Fehlern schreibt das Script den Status in die Shelly-Konsole.
+Nach dem Start sollte die Shelly-Konsole keine Fehlermeldung ausgeben. Ein Messpunkt erscheint nach der ersten Übertragung in der Ortsnetz-Karte, beim Pro 3EM also fünf Minuten nach dem Start; die Live-Karte kann bis zu 15 Minuten benötigen. Bei HTTP-Fehlern schreibt das Script den Status in die Shelly-Konsole.
 
 ## Datenschutz
 
 Übertragen werden Zeitstempel, Koordinaten, Smartmeter-Modell und Script-Version, sowie, je nach Shelly-Modell, die L1/L2/L3-Spannungen und die Netzfrequenz. Die Karte zeigt Koordinaten nur gerastert mit etwa 100 Metern Genauigkeit.
+
+Das Pro-3EM-Script überträgt außerdem Minimum, Maximum und Mittelwert der Spannungen, die Ströme der drei Phasen, die Wirk- und Scheinleistung und, falls eingetragen, Anlagengröße und Speicherkapazität. Aus Strömen und Leistung lässt sich ablesen, wann im Haushalt viel oder wenig verbraucht wird. Wer das nicht möchte, setzt im `CONFIG`-Block `sendPower: false`; dann werden `l1_a`, `l2_a`, `l3_a`, `grid_power_w` und `apparent_power_va` weggelassen. Die Netzleistung erscheint nicht am öffentlichen Messpunkt, weil das Script keine Freigabe (`publish_energy_data`) sendet. Sie fließt aber in die standortübergreifende Statistik ein, siehe [API.md](../API.md#optionale-veröffentlichung-von-batterie--und-netzdaten).
 
 ## Quellen
 

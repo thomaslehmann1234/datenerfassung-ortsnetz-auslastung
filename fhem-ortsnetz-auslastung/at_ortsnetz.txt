@@ -32,8 +32,10 @@
     readingsBulkUpdate($hash, 'redispatch', 'unbekannt');
     readingsEndUpdate($hash, 1);
   };
-  if (!defined($lat) || !defined($lon)) {
-    $ungueltig->($defs{$name}, 'nicht gesendet: $lat und $lon in der Konfiguration eintragen');
+  require Scalar::Util;
+  if (!Scalar::Util::looks_like_number($lat) || !Scalar::Util::looks_like_number($lon)
+      || !($lat >= -90 && $lat <= 90 && $lon >= -180 && $lon <= 180)) {
+    $ungueltig->($defs{$name}, 'nicht gesendet: $lat (-90 bis 90) und $lon (-180 bis 180) als Dezimalzahlen eintragen');
     return;
   }
   my (@u, $fehlt);

@@ -18,7 +18,7 @@ Ein einzelnes FHEM-`at` liest drei vorhandene Spannungs-Readings und optional di
    **Hinweis:** Der Code verwendet einfache Semikolons und gehört deshalb in das Feld DEF. In der Kommandozeile und in der `fhem.cfg` trennt FHEM Befehle an `;`. Dort müsste jedes `;` als `;;` geschrieben werden.
 
 3. Im DEF die Werte im Block **Konfiguration** anpassen:
-   - `$lat` und `$lon`: ungefährer Standort, siehe Abschnitt Koordinaten im [Haupt-README](../README.md). Ohne beide Werte wird nichts gesendet, der Grund steht in `api_status`.
+   - `$lat` und `$lon`: ungefährer Standort in Dezimalgrad (Breitengrad −90 bis 90, Längengrad −180 bis 180). Bei fehlenden oder ungültigen Werten steht der Grund in `api_status`. [Koordinaten im Haupt-README](../README.md)
    - `@src`: pro Phase Device-Name und Reading mit der Spannung in Volt, je nach Gerät z. B. `voltage` oder `voltage_0`. Für eine nicht gemessene Phase `[]` eintragen; sie wird als `-1` gesendet.
    - `@freq`: Device und Reading der Netzfrequenz in Hz, `()` wenn nicht vorhanden
    - `$alle`: `1` sendet nur, wenn alle konfigurierten Phasen gültig sind (Standard). `0` sendet auch, wenn einzelne Phasen fehlen, und meldet diese als `-1`.

@@ -229,7 +229,7 @@ class PayloadTests(MitServer):
                      "plant_capacity_kwp", "pv_forecast_kwh", "battery_capacity", "l1_v_min"):
             self.assertNotIn(feld, payload)
         self.assertRegex(payload["observed_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-        self.assertEqual(payload["integration_version"], "loxone-0.1.0")
+        self.assertEqual(payload["integration_version"], "loxone-0.1.2")
 
     def test_einphasig_setzt_minus_eins(self):
         with patch.object(MODULE, "NAME_L2", ""), patch.object(MODULE, "NAME_L3", ""):
@@ -271,6 +271,11 @@ class PayloadTests(MitServer):
         self.assertEqual(payload["l1_v"], 237.68)
         self.assertTrue(any("VC_today" in str(a.args[0]) for a in log.call_args_list))
 
+    def test_modellname_hat_hoechstens_120_zeichen(self):
+        with patch.object(MODULE, "SMARTMETER_MODEL", "x" * 130):
+            payload = MODULE.payload_erstellen([MODULE.probe_nehmen()])
+        self.assertEqual(payload["smartmeter_model"], "x" * 120)
+
     def test_ein_fehlender_optionaler_wert_fehlt_nur(self):
         with patch.object(MODULE, "NAME_FREQUENZ", "Ohne Rechte"), patch.object(MODULE, "log"):
             payload = MODULE.payload_erstellen([MODULE.probe_nehmen()])
@@ -307,18 +312,26 @@ class DauerbetriebTests(MitServer):
         def schlafen(sekunden):
             jetzt[0] += sekunden
         with patch.object(MODULE, "ABTAST_S", 10.0), patch.object(MODULE, "log"):
-            MODULE.dauerbetrieb(uhr=lambda: jetzt[0], schlafen=schlafen, runden=2)
+            MODULE.dauerbetrieb(uhr=lambda: jetzt[0], schlafen=schlafen, runden=2, versatz=0)
         self.assertEqual(2, len(Miniserver.posts))
         erste, zweite = Miniserver.posts
         self.assertEqual(erste["l1_v_min"], 237.68)
         self.assertIn("l1_v_avg", zweite)
         self.assertEqual(jetzt[0], 1792998000.0 + 300 + 300 + 10, "die zweite Grenze 5 min nach der ersten")
 
+    def test_sendeversatz_verschiebt_die_grenzen(self):
+        jetzt, zeiten = [1792998000.0], []
+        with patch.object(MODULE.random, "randrange", return_value=130), patch.object(MODULE, "log"), \
+                patch.object(MODULE, "senden", side_effect=lambda payload: zeiten.append(jetzt[0] - 1792998000)):
+            MODULE.dauerbetrieb(uhr=lambda: jetzt[0], schlafen=lambda s: jetzt.__setitem__(0, jetzt[0] + s),
+                                runden=2)
+        self.assertEqual(zeiten, [130, 430], "alle 5 min, 130 s nach dem 5-Minuten-Raster")
+
     def test_ein_leeres_intervall_sendet_nichts(self):
         jetzt = [1792998000.0 + 295]
         with patch.dict(Miniserver.werte, {"L1 voltage": ("403", "")}), patch.object(MODULE, "log") as log:
             MODULE.dauerbetrieb(uhr=lambda: jetzt[0], schlafen=lambda s: jetzt.__setitem__(0, jetzt[0] + s),
-                                runden=1)
+                                runden=1, versatz=0)
         self.assertEqual([], Miniserver.posts)
         self.assertTrue(any("keine gültige Probe" in str(a.args[0]) for a in log.call_args_list))
 
@@ -350,7 +363,8 @@ class EinstellungTests(unittest.TestCase):
                "NAME_PV_PROGNOSE": "", "BATTERY_CAPACITY_KWH": None}
         for kaputt in ({"LOXONE_HOST": ""}, {"NAME_L1": ""}, {"NAME_L2": "L2"}, {"LATITUDE": None},
                        {"LONGITUDE": 200.0}, {"PLANT_CAPACITY_KWP": 0}, {"ABTAST_S": 400.0},
-                       {"NAME_PV_PROGNOSE": "VC_today"}, {"BATTERY_CAPACITY_KWH": 0}):
+                       {"NAME_PV_PROGNOSE": "VC_today"}, {"BATTERY_CAPACITY_KWH": 0},
+                       {"BATTERY_CAPACITY_KWH": 10240.0}):
             werte = dict(gut, **kaputt)
             with self.subTest(kaputt=kaputt):
                 patcher = [patch.object(MODULE, k, v) for k, v in werte.items()]
