@@ -12,7 +12,7 @@ Der Endpoint ist öffentlich und benötigt keine Authentifizierung. Jede Messung
 ## Sendeintervall
 
 Messungen sollen pro Messquelle alle **300 Sekunden (5 Minuten)** gesendet werden. Das Sendeintervall wird durch den Client bzw. die Integration gesteuert.
-Clients, die per cron oder Timer zur vollen Minute starten, sollten vor dem Senden zufällig 0 bis 60 Sekunden warten,
+Clients, die per Cron oder Timer zur vollen Minute starten, sollten vor dem Senden zufällig 0 bis 60 Sekunden warten,
 damit nicht alle gleichzeitig senden. `observed_at` bleibt der Zeitpunkt der Messung.
 
 Ausdrückliche Notstrom-Zustandswechsel dürfen zusätzlich sofort übertragen werden.
@@ -50,10 +50,11 @@ die Darstellung sofort.
 }
 ```
 
-Eine Messung lässt sich vor dem ersten Senden offline prüfen, auch auf unbekannte Feldnamen:
-`python3 tools/check_payload.py messung.json`. Die Feldregeln stehen maschinenlesbar in
-[`schema/measurement.schema.json`](schema/measurement.schema.json).
-Bei der Offline-Prüfung dient die lokale Uhr als Referenz für die API-Grenze von höchstens 15 Minuten in der Zukunft.
+Eine Messung lässt sich vor dem ersten Senden offline prüfen, auch auf unbekannte Feldnamen.
+Im Datenerfassungs-Repo lautet der Befehl `python3 tools/check_payload.py messung.json`.
+Dort stehen auch die maschinenlesbaren Feldregeln. Bei der Offline-Prüfung dient die lokale
+Uhr als Referenz für die API-Grenze von höchstens 15 Minuten in der Zukunft.
+[Prüfskript](https://github.com/thomaslehmann1234/datenerfassung-ortsnetz-auslastung/blob/master/tools/check_payload.py) · [JSON-Schema](https://github.com/thomaslehmann1234/datenerfassung-ortsnetz-auslastung/blob/master/schema/measurement.schema.json)
 
 ## Responses
 
@@ -179,9 +180,9 @@ löscht den gespeicherten Wert (SQL-`NULL`). Ein gültiger Wert setzt oder erset
 ihn. Dafür ist eine Serverversion erforderlich, die das ausdrückliche Löschen
 dieser Standortangaben unterstützt.
 Nach einem Standortwechsel durch geänderte Koordinaten müssen sie erneut gesendet werden.
-Das gilt auch nach mehr als 72 Stunden ohne Messung: Dann wird der Standort einschließlich
-dieser Angaben gelöscht. Dauerhaft laufende Clients senden sie deshalb nach einer so langen
-Unterbrechung oder nach HTTP 422 erneut mit.
+Das gilt auch nach mehr als 72 Stunden ohne Messung, wenn der Server inaktive Standorte
+automatisch löscht. Sendet der Client einen PV-Forecast und erhält HTTP 422 wegen fehlender
+Anlagengröße, kann er die Messung mit `plant_capacity_kwp` erneut senden.
 
 | Feld | Typ / Bereich | Bedeutung |
 | --- | --- | --- |
@@ -215,8 +216,9 @@ gespeichert. Stundenwerte erhalten das kleinste gemeldete `_min`, größte `_max
 und den arithmetischen Mittelwert der übrigen verfügbaren Werte. Fehlende Werte
 werden ignoriert; ein fehlender Stundenwert bleibt `null`, nicht 0.
 Es wird nicht zwischen Messungen interpoliert. Die Aufbewahrung bleibt:
-Rohmessungen 30 Tage, Stundenaggregate drei Jahre. Standorte ohne neue Messung seit mehr
-als 72 Stunden werden mit Verlauf und Standortangaben gelöscht. Alte Datensätze erhalten
+Rohmessungen 30 Tage, Stundenaggregate drei Jahre. Auf dem öffentlichen Server werden
+Standorte nach mehr als 72 Stunden ohne neue Messung samt Messverlauf und Standortangaben
+gelöscht. Alte Datensätze erhalten
 keine erfundenen Zusatzwerte. Bestehende Karten- und Statistikdiagramme ändern sich nicht.
 
 Beispiel zusätzlicher Felder (Auszug, kein vollständiger Request):
