@@ -27,6 +27,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 - [Fronius](#fronius)
 - [GoodWe](#goodwe)
 - [AlphaESS](#alphaess)
+- [EMU Professional 3/75 TCP/IP](#emu-professional-375-tcpip)
 - [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgeräte)
 - [USV mit NUT](#usv-mit-nut)
 - [WeeWX](#weewx)
@@ -65,6 +66,7 @@ Dieses Repository bündelt Integrationen, die lokale Netzspannungsmessungen an d
 | [Fronius](#fronius) | Fronius Smart Meter über die Solar API | Python / cron | HTTPS | Fronius-Wechselrichter mit Smart Meter |
 | [GoodWe](#goodwe) | GoodWe Smart Meter über Modbus TCP | Python / cron | HTTPS | GoodWe-Hybridwechselrichter (ET-Plattform) mit Smart Meter |
 | [AlphaESS](#alphaess) | Netzzähler über AlphaESS-Modbus TCP oder vorhandene HA-Sensoren | Python / cron oder Home Assistant / HACS | HTTPS | AlphaESS mit verfügbaren Netzzähler-Spannungen; experimenteller Modbus-Adapter |
+| [EMU Professional 3/75 TCP/IP](#emu-professional-375-tcpip) | Modbus TCP am Netzzähler | Python / cron | HTTPS | EMU Professional TCP/IP der ersten Generation |
 | [Siemens PAC Energiemessgeräte](#siemens-pac-energiemessgeräte) | REST-API des Messgeräts | Node.js / Docker | HTTPS | Siemens PAC 4200/4220 und ähnliche Energiemessgeräte |
 | [USV mit NUT](#usv-mit-nut) | USV-Eingangsspannung über NUT | Shell / cron | HTTPS | NUT-kompatible einphasige USVs |
 | [WeeWX](#weewx) | Vorhandene Sensoren | Python / systemd | HTTPS | WeeWX mit Zusatzmodul
@@ -300,6 +302,10 @@ Der zusätzliche, experimentelle Python-Adapter liest die Netzzählerspannungen 
 - Voraussetzungen: Python ab 3.8, erreichbare AlphaESS-Modbus-TCP-Schnittstelle oder geeigneter Proxy, Netzzähler am Hausanschluss und Internetzugang
 
 Registerbelegung, Konfiguration, Testlauf und cron-Eintrag stehen in der [AlphaESS-README](alphaess-ortsnetz-auslastung/README.md).
+
+## EMU Professional 3/75 TCP/IP
+
+Das [Python-Skript](emu-professional-ortsnetz-auslastung/emu_ortsnetz_sender.py) liest die drei Phasenspannungen und -ströme, Netzfrequenz und Wirkleistung eines EMU Professional TCP/IP der ersten Generation über Modbus TCP. Installation, Registerbelegung, Testlauf und Cron-Eintrag stehen in der [EMU-README](emu-professional-ortsnetz-auslastung/README.md).
 
 ## Siemens PAC Energiemessgeräte
 
