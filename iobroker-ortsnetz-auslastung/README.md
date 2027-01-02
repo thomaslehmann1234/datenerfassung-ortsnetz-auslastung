@@ -1,6 +1,6 @@
 # Ortsnetz-Auslastung für ioBroker
 
-Ein kompaktes Script für den ioBroker-JavaScript-Adapter. Es liest einen bis drei vorhandene Spannungs-Datenpunkte sowie optional Netzfrequenz und PV-Prognose. Die Werte werden alle fünf Minuten direkt per HTTPS an die Ortsnetz-Auslastung-API übertragen.
+Ein kompaktes Script für den ioBroker-JavaScript-Adapter. Es liest einen bis drei vorhandene Spannungs-Datenpunkte sowie optional Netzfrequenz, PV-Prognose, Batterie-Ladezustand und Netzleistung. Die Werte werden alle fünf Minuten direkt per HTTPS an die Ortsnetz-Auslastung-API übertragen.
 
 Es ist kein eigener ioBroker-Adapter und kein zusätzlicher Dienst notwendig. Wer lieber ohne Script arbeitet, findet in der [Übersicht](../README.md#iobroker-adapter-community) einen Community-Adapter mit Konfigurationsseite. Bitte nur eines von beiden aktivieren.
 
@@ -15,7 +15,7 @@ Es ist kein eigener ioBroker-Adapter und kein zusätzlicher Dienst notwendig. We
 1. Im ioBroker-Admin **Skripte** öffnen und ein neues JavaScript-Script erstellen.
 2. Den Inhalt von [ortsnetz-auslastung.js](ortsnetz-auslastung.js) einfügen.
 3. Im `CONFIG`-Block `latitude`, `longitude` und die Datenpunkt-IDs der Spannungen anpassen. Die IDs lassen sich im ioBroker-Admin unter **Objekte** kopieren. Für nicht gemessene Phasen `''` eintragen, zum Beispiel `l2State` und `l3State` bei einem einphasigen Zähler.
-4. Optional `frequencyState`, `plantCapacityKwp`, `pvForecastState` und `smartmeterModel` konfigurieren. Für nicht vorhandene Datenpunkte jeweils `''` eintragen.
+4. Optional `frequencyState`, `plantCapacityKwp`, `pvForecastState` und `smartmeterModel` konfigurieren. Batterie und Netzleistung lassen sich ebenfalls optional konfigurieren. Für nicht vorhandene Datenpunkte jeweils `''` eintragen.
 5. Script aktivieren. Es führt sofort einen ersten Upload aus und danach alle fünf Minuten, gerechnet ab dem Start. So senden nicht alle Installationen in derselben Sekunde.
 
 Koordinaten lassen sich mit [OpenStreetMap](https://www.openstreetmap.org/) bestimmen: Standort suchen, Rechtsklick auf die Karte und **„Abfrage starten“** wählen.
@@ -33,17 +33,28 @@ const CONFIG = {
     plantCapacityKwp: 10.0,
     pvForecastState: 'forecast.0.today_kwh',
     smartmeterModel: 'Shelly Pro 3EM',
+    batterySocState: 'battery.0.soc_percent',
+    batteryCapacityKwh: 10.2,
+    gridPowerState: 'smartmeter.0.grid_power_w',
+    publishEnergyData: false,
     maxAgeSeconds: 600,
 };
 ```
 
 Die Datenpunktnamen variieren je Adapter und Gerät. `plantCapacityKwp` ist ein fester Wert in kWp, `pvForecastState` ein Datenpunkt in kWh. Geräte-ID und Zählernummer werden nicht übertragen.
 
+## Optionale Batterie- und Netzdaten
+
+- `batterySocState` ist ein Datenpunkt für den aktuellen Ladezustand (0–100 %).
+- `batteryCapacityKwh` ist die feste nutzbare Speicherkapazität (0–150 kWh). Bei `null` lässt das Skript das Feld weg. Die API behält eine bereits gespeicherte Kapazität bei.
+- `gridPowerState` ist ein Datenpunkt für die gesamte Wirkleistung am Hausanschluss in Watt. Positive Werte stehen für Bezug, negative für Einspeisung.
+- `publishEnergyData` ist standardmäßig `false`. Konfigurierte Werte gehen dabei an die API, bleiben aber auf der öffentlichen Karte verborgen. `false` widerruft auch eine frühere Freigabe. Mit `true` werden die Werte am öffentlichen Messpunkt freigegeben. [API-Dokumentation](../API.md#optionale-veröffentlichung-von-batterie--und-netzdaten)
+
 ## Verhalten und Fehleranalyse
 
 - Ohne `latitude` und `longitude` sendet das Script nichts und schreibt eine Warnung ins Log.
 - Spannungswerte außerhalb von 150–300 V werden nicht übertragen.
-- Spannungen und Frequenz, die seit mehr als 10 Minuten nicht aktualisiert wurden (`maxAgeSeconds`), werden nicht übertragen. Fällt der Zähler oder sein Adapter aus, sendet das Script also keine eingefrorenen Werte. Maßgeblich ist der Zeitstempel (`ts`) des Datenpunkts. Schreibt ein Adapter nur geänderte Werte, `maxAgeSeconds` erhöhen; `0` schaltet die Prüfung ab.
+- Spannungen, Frequenz, Ladezustand und Netzleistung, die seit mehr als 10 Minuten nicht aktualisiert wurden (`maxAgeSeconds`), werden nicht übertragen. Fällt der Zähler oder sein Adapter aus, sendet das Script also keine eingefrorenen Werte. Maßgeblich ist der Zeitstempel (`ts`) des Datenpunkts. Schreibt ein Adapter nur geänderte Werte, `maxAgeSeconds` erhöhen; `0` schaltet die Prüfung ab.
 - Eine Phase ohne aktuellen, gültigen Wert wird als `-1` gesendet. Gibt es für keine Phase einen, entfällt der Upload.
 - Die Frequenz wird nur gesendet, wenn sie zwischen 45 und 55 Hz liegt.
 - Die PV-Anlagengröße wird nur zwischen 0 und 1000 kWp gesendet.
@@ -73,7 +84,11 @@ Beispiel-Payload:
   "plant_capacity_kwp": 10.0,
   "pv_forecast_kwh": 24.5,
   "smartmeter_model": "Shelly Pro 3EM",
-  "integration_version": "iobroker-0.3.0"
+  "battery_soc_percent": 62.5,
+  "battery_capacity": 10.2,
+  "grid_power_w": -1200,
+  "publish_energy_data": false,
+  "integration_version": "iobroker-0.4.0"
 }
 ```
 

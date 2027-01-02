@@ -21,6 +21,9 @@ async function run(states, config = {}) {
         Date: FakeDate,
         getStateAsync: async (id) => {
             const state = states[id];
+            if (state instanceof Error) {
+                throw state;
+            }
             return state === undefined || state?.ts ? state : { val: state, ts: NOW };
         },
         httpPost: (url, payload, options, callback) => {
@@ -43,7 +46,11 @@ test('three phases, sent at start and then every 300 seconds', async () => {
     const { payload, logs, timers } = await run({ ...VOLTAGES, [FREQUENCY]: 50.01 });
     assert.deepEqual(phases(payload), [230.1, 229.9, 230.4]);
     assert.equal(payload.grid_frequency_hz, 50.01);
-    assert.equal(payload.integration_version, 'iobroker-0.3.0');
+    assert.equal(payload.integration_version, 'iobroker-0.4.0');
+    assert.equal(payload.publish_energy_data, false);
+    for (const field of ['battery_soc_percent', 'battery_capacity', 'grid_power_w']) {
+        assert.ok(!(field in payload));
+    }
     assert.ok(!('smartmeter_model' in payload));
     assert.deepEqual(logs, []);
     assert.deepEqual(timers, [300000]);
@@ -95,4 +102,68 @@ test('without coordinates nothing is sent', async () => {
     assert.equal(payload, undefined);
     assert.deepEqual(timers, []);
     assert.equal(logs.length, 1);
+});
+
+const ENERGY_CONFIG = { batterySocState: 'soc', gridPowerState: 'gridPower' };
+
+test('configured energy fields are sent with publication disabled by default', async () => {
+    const { payload } = await run(
+        { ...VOLTAGES, soc: '62.5', gridPower: -1200 },
+        { ...ENERGY_CONFIG, batteryCapacityKwh: 10.2 },
+    );
+    assert.equal(payload.battery_soc_percent, 62.5);
+    assert.equal(payload.battery_capacity, 10.2);
+    assert.equal(payload.grid_power_w, -1200);
+    assert.equal(payload.publish_energy_data, false);
+});
+
+test('energy fields accept zero and inclusive limits; only true enables publication', async () => {
+    const { payload } = await run(
+        { ...VOLTAGES, soc: 0, gridPower: 0 },
+        { ...ENERGY_CONFIG, batteryCapacityKwh: 0, publishEnergyData: true },
+    );
+    assert.equal(payload.battery_soc_percent, 0);
+    assert.equal(payload.battery_capacity, 0);
+    assert.equal(payload.grid_power_w, 0);
+    assert.equal(payload.publish_energy_data, true);
+
+    const { payload: max } = await run(
+        { ...VOLTAGES, soc: 100, gridPower: 1200 },
+        { ...ENERGY_CONFIG, batteryCapacityKwh: 150, publishEnergyData: 'true' },
+    );
+    assert.equal(max.battery_soc_percent, 100);
+    assert.equal(max.battery_capacity, 150);
+    assert.equal(max.grid_power_w, 1200);
+    assert.equal(max.publish_energy_data, false);
+});
+
+test('invalid, stale or missing energy readings do not prevent voltage uploads', async () => {
+    const stale = { val: 50, ts: NOW - 11 * MINUTE };
+    for (const [soc, gridPower, batteryCapacityKwh] of [
+        [101, Infinity, 150.1],
+        [-1, 'bad', -1],
+        [stale, stale, null],
+        [true, '  ', '10'],
+        [null, undefined, null],
+    ]) {
+        const { payload } = await run(
+            { ...VOLTAGES, soc, gridPower },
+            { ...ENERGY_CONFIG, batteryCapacityKwh },
+        );
+        assert.deepEqual(phases(payload), [230.1, 229.9, 230.4]);
+        for (const field of ['battery_soc_percent', 'battery_capacity', 'grid_power_w']) {
+            assert.ok(!(field in payload));
+        }
+    }
+});
+
+test('an optional data point read error leaves the other measurements intact', async () => {
+    const { payload, logs } = await run(
+        { ...VOLTAGES, soc: new Error('offline'), gridPower: -1 },
+        ENERGY_CONFIG,
+    );
+    assert.ok(!('battery_soc_percent' in payload));
+    assert.equal(payload.grid_power_w, -1);
+    assert.deepEqual(phases(payload), [230.1, 229.9, 230.4]);
+    assert.match(logs[0], /optionaler Datenpunkt soc nicht lesbar/);
 });

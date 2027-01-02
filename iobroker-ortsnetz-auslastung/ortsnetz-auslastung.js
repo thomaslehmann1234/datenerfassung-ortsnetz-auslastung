@@ -1,6 +1,6 @@
 /*
  * Ortsnetz-Auslastung for ioBroker JavaScript adapter
- * Version: 0.3.0
+ * Version: 0.4.0
  *
  * Requires ioBroker.javascript >= 7.9.2 for httpPost() with statusCode.
  */
@@ -15,11 +15,15 @@ const CONFIG = {
     plantCapacityKwp: null, // optional fixed value, e.g. 10.0
     pvForecastState: '', // optional forecast data point in kWh, requires plantCapacityKwp
     smartmeterModel: '', // optional, e.g. 'Shelly Pro 3EM'
-    maxAgeSeconds: 600, // ignore older voltage and frequency values, 0 = no limit
+    batterySocState: '', // optional battery state of charge data point in percent
+    batteryCapacityKwh: null, // optional usable battery capacity in kWh (0–150)
+    gridPowerState: '', // optional total grid power in W: positive import, negative export
+    publishEnergyData: false, // set to true to show battery and grid data on the public map
+    maxAgeSeconds: 600, // ignore older live values, 0 = no limit
 };
 
 const API_URL = 'https://www.ortsnetz-auslastung.de/v1/measurements';
-const VERSION = 'iobroker-0.3.0';
+const VERSION = 'iobroker-0.4.0';
 const UPLOAD_INTERVAL_MS = 5 * 60 * 1000;
 
 // state.ts is the time of the last update, even when the value stayed the same
@@ -35,19 +39,30 @@ function isToday(timestamp) {
 async function numberState(id, isCurrent) {
     const state = id ? await getStateAsync(id) : null;
     const value = state?.val;
-    if (value === null || value === undefined || value === '' || !isCurrent(state.ts)) {
+    if (!(typeof value === 'number' || (typeof value === 'string' && value.trim())) || !isCurrent(state.ts)) {
         return null;
     }
     return Number(value);
 }
 
+async function energyState(id) {
+    try {
+        return await numberState(id, isRecent);
+    } catch (error) {
+        log(`Ortsnetz-Auslastung: optionaler Datenpunkt ${id} nicht lesbar: ${error}`, 'warn');
+        return null;
+    }
+}
+
 async function uploadMeasurement() {
     try {
         const phaseStates = [CONFIG.l1State, CONFIG.l2State, CONFIG.l3State];
-        const [l1, l2, l3, frequency, pvForecast] = await Promise.all([
+        const [l1, l2, l3, frequency, pvForecast, batterySoc, gridPower] = await Promise.all([
             ...phaseStates.map((id) => numberState(id, isRecent)),
             numberState(CONFIG.frequencyState, isRecent),
             numberState(CONFIG.pvForecastState, isToday),
+            energyState(CONFIG.batterySocState),
+            energyState(CONFIG.gridPowerState),
         ]);
 
         // The API expects -1 for phases without a valid measurement and needs at least one valid phase.
@@ -69,6 +84,7 @@ async function uploadMeasurement() {
             l2_v: voltages[1],
             l3_v: voltages[2],
             integration_version: VERSION,
+            publish_energy_data: CONFIG.publishEnergyData === true,
         };
 
         if (CONFIG.smartmeterModel) {
@@ -79,6 +95,16 @@ async function uploadMeasurement() {
         }
         if (Number.isFinite(CONFIG.plantCapacityKwp) && CONFIG.plantCapacityKwp > 0 && CONFIG.plantCapacityKwp <= 1000) {
             payload.plant_capacity_kwp = CONFIG.plantCapacityKwp;
+        }
+        if (Number.isFinite(batterySoc) && batterySoc >= 0 && batterySoc <= 100) {
+            payload.battery_soc_percent = batterySoc;
+        }
+        const { batteryCapacityKwh } = CONFIG;
+        if (Number.isFinite(batteryCapacityKwh) && batteryCapacityKwh >= 0 && batteryCapacityKwh <= 150) {
+            payload.battery_capacity = batteryCapacityKwh;
+        }
+        if (Number.isFinite(gridPower)) {
+            payload.grid_power_w = gridPower;
         }
         if (Number.isFinite(pvForecast) && pvForecast >= 0) {
             // The API rejects the whole measurement when the forecast exceeds 10 kWh per kWp.
